@@ -7,7 +7,7 @@ import pandas as pd
 import streamlit as st
 from loguru import logger
 
-from medas_financial_reporting.config import S3_BUCKET
+from medas_financial_reporting.config import get_settings
 from medas_financial_reporting.storage import (
     get_fs,
     read_processed_data,
@@ -47,13 +47,13 @@ PALETTE = {
 @st.cache_data(ttl=3600)
 def load_data() -> pd.DataFrame:
     """Charge les données nettoyées (avec cache Streamlit)."""
-    return read_processed_data(get_fs(), S3_BUCKET)
+    return read_processed_data(get_fs(), get_settings().s3_bucket)
 
 
 @st.cache_data(ttl=3600)
 def load_reporting() -> bytes:
     """Charge le reporting final (avec cache Streamlit)."""
-    return read_reporting(get_fs(), S3_BUCKET)
+    return read_reporting(get_fs(), get_settings().s3_bucket)
 
 
 def plot_bar(series: pd.Series, title: str) -> plt.Figure:

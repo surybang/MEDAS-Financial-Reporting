@@ -6,6 +6,9 @@ __pycache__/
 .ruff_cache/
 .coverage
 
+# Configuration locale
+.env
+
 # Site Quarto
 _site/
 .quarto/
