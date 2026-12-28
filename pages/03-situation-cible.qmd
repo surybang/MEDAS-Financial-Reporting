@@ -32,7 +32,7 @@ Biensûr, notre situation cible concerne uniquement le package, notre objectif f
 
 **Comment récupérer les données ?**
 
-Récupérer les données via [cette URL](https://minio.lab.sspcloud.fr/fabienhos/MEDAS-FinancialReporting/data/financial_data.parquet) et stockez-les dans [votre stockage de données](https://datalab.sspcloud.fr/s3/?profile=default).
+Récupérer les données via [cette URL](https://minio.lab.sspcloud.fr/fabienhos/MEDAS-FinancialReporting/data/raw/financial_data.parquet) et stockez-les dans [votre stockage de données](https://datalab.sspcloud.fr/s3/?profile=default).
 
 Dans ce dernier, faites un nouveau dossier avec la structure suivante pour faciliter l’exécution des commandes qui viendront tout au long de l’article :
 

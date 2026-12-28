@@ -17,7 +17,7 @@ Ce dépôt accompagne un tutoriel pédagogique destiné aux étudiants du **Mast
 
 Les données sont disponibles ici :
 ```
-https://minio.lab.sspcloud.fr/fabienhos/td-reporting-financial/financial_data.parquet
+https://minio.lab.sspcloud.fr/fabienhos/MEDAS-FinancialReporting/data/raw/financial_data.parquet
 ```
 
 ### D'où viennent-elles ?
