@@ -102,23 +102,31 @@ Profitons également de ce moment pour modifier le fichier `pyproject.toml` afin
 À partir de la [documentation officielle de `uv` sur le build backend](https://docs.astral.sh/uv/concepts/build-backend/), configurez votre `pyproject.toml` :
 
 - Renseignez le `name`, la `version` et le `requires-python` (>= 3.13)
-- Déclarez les dépendances (en pinnant les versions !) : `openpyxl`, `pandas` et `s3fs`
+- Ajoutez les dépendances du package avec `uv add` : `openpyxl` en version exacte `3.1.3`, puis `pandas`, `pyarrow` (lecture des fichiers `.parquet`), `s3fs`, `pandera`, `loguru` et `pydantic-settings`
 - Ajoutez la section `[build-system]` pour utiliser le backend `uv_build`
 :::
 
 <details>
 <summary>Voir la solution</summary>
 
+```{.bash}
+uv add openpyxl==3.1.3 pandas pyarrow s3fs pandera loguru pydantic-settings
+```
+
 ```{.toml}
 [project]
 name = "medas-financial-reporting"
 version = "0.1.0"
-description = "Add your description here"
+description = "Automatiser la génération d'un reporting financier Excel"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
+    "loguru>=0.7.3",
     "openpyxl==3.1.3",
     "pandas>=3.0.2",
+    "pandera>=0.31.1",
+    "pyarrow>=24.0.0",
+    "pydantic-settings>=2.16.4",
     "s3fs>=2026.3.0",
 ]
 
@@ -128,6 +136,13 @@ build-backend = "uv_build"
 ```
 
 </details>
+
+::: {.callout-note}
+## Épingler une version : `pyproject.toml` ou `uv.lock` ?
+Le `pyproject.toml` déclare des **contraintes** : `pandas>=3.0.2` signifie « au moins cette version ». C'est le fichier `uv.lock`, généré par `uv`, qui **épingle** la version exacte de chaque dépendance (et de leurs propres dépendances). C'est lui qui garantit que tout le monde installe exactement la même chose : il se versionne avec le code.
+
+On n'écrit une version exacte (`==`) dans le `pyproject.toml` que lorsqu'on a une raison précise. C'est le cas d'`openpyxl` ici : le template a été testé avec cette version.
+:::
 
 La section `[build-system]` indique à `uv` comment construire et installer votre projet. Depuis ses dernières versions, `uv` utilise par défaut son propre build backend `uv_build` qui s'attend à trouver vos packages dans `src/`. Sans cette section, `uv` ne saurait pas installer votre code comme un package et vos imports ne fonctionneraient pas.
 
@@ -157,16 +172,20 @@ Quelques contraintes à respecter :
 
 <details>
 <summary>Afficher le code</summary>
+
 ```python
 """Configuration file for the project."""
 
 import os
 import sys
 from datetime import datetime
+from functools import lru_cache
 from pathlib import Path
 
 from loguru import logger
 from pandera.pandas import Check, Column, DataFrameSchema, Timestamp
+from pydantic import SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Logger
 LOG_LEVEL = os.environ.get("LOG_LEVEL", "INFO")
@@ -180,14 +199,38 @@ logger.add(
 
 # Données source
 DATA_URL = "https://minio.lab.sspcloud.fr/fabienhos/MEDAS-FinancialReporting/data/raw/financial_data.parquet"  # noqa: E501
+
+# Template URL
 TEMPLATE_URL = "https://minio.lab.sspcloud.fr/fabienhos/MEDAS-FinancialReporting/template/template_reporting.xlsx"  # noqa: E501
 
-# MinIO
-S3_ENDPOINT = os.environ.get("AWS_S3_ENDPOINT", "")
-AWS_ACCESS_KEY_ID = os.environ.get("AWS_ACCESS_KEY_ID", "")
-AWS_SECRET_ACCESS_KEY = os.environ.get("AWS_SECRET_ACCESS_KEY", "")
-AWS_SESSION_TOKEN = os.environ.get("AWS_SESSION_TOKEN", "")
-S3_BUCKET = os.environ.get("S3_BUCKET", "mettre_votre_username_onyxia")
+
+# Identifiants MinIO : lus dans l'environnement
+class Settings(BaseSettings):
+    """Variables d'environnement nécessaires pour accéder au stockage S3.
+
+    Chaque champ correspond à une variable d'environnement du même nom
+    (la casse est ignorée) : `aws_s3_endpoint` lit `AWS_S3_ENDPOINT`.
+    Un champ sans valeur par défaut est obligatoire.
+    """
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        extra="ignore",
+        hide_input_in_errors=True,  # ne jamais afficher les secrets dans une erreur
+    )
+
+    aws_s3_endpoint: str
+    aws_access_key_id: str
+    aws_secret_access_key: SecretStr
+    aws_session_token: SecretStr | None = None
+    s3_bucket: str
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """Lit et valide les paramètres une seule fois, au premier appel."""
+    return Settings()
+
 
 # Chemins MinIO
 S3_DATA_PROCESSED_KEY = "MEDAS-FinancialReporting/data/processed/financial_data.parquet"
@@ -215,8 +258,8 @@ INDICATORS = [
     {"row": 17, "formule": "COUNTIFS", "args": [("B", "PP"), ("D", "S")]},
     {"row": 18, "formule": "SUM", "args": "E14:E17"},
     # DRC Complet
-    {"row": 22, "formule": "COUNTIFS", "args": [("B", "PP"), ("G", "VRAI")]},
-    {"row": 23, "formule": "COUNTIFS", "args": [("B", "PM"), ("G", "VRAI")]},
+    {"row": 22, "formule": "COUNTIFS", "args": [("B", "PP"), ("G", True)]},
+    {"row": 23, "formule": "COUNTIFS", "args": [("B", "PM"), ("G", True)]},
     {"row": 24, "formule": "SUM", "args": "E22:E23"},
     # Focus V/O
     {"row": 28, "formule": "COUNTIFS", "args": [("B", "PP"), ("D", "V")]},
@@ -229,23 +272,23 @@ INDICATORS = [
     {
         "row": 34,
         "formule": "COUNTIFS",
-        "args": [("B", "PP"), ("D", "V"), ("G", "VRAI")],
+        "args": [("B", "PP"), ("D", "V"), ("G", True)],
     },
     {
         "row": 35,
         "formule": "COUNTIFS",
-        "args": [("B", "PM"), ("D", "V"), ("G", "VRAI")],
+        "args": [("B", "PM"), ("D", "V"), ("G", True)],
     },
     {"row": 36, "formule": "SUM", "args": "E34:E35"},
     {
         "row": 37,
         "formule": "COUNTIFS",
-        "args": [("B", "PP"), ("D", "O"), ("G", "VRAI")],
+        "args": [("B", "PP"), ("D", "O"), ("G", True)],
     },
     {
         "row": 38,
         "formule": "COUNTIFS",
-        "args": [("B", "PM"), ("D", "O"), ("G", "VRAI")],
+        "args": [("B", "PM"), ("D", "O"), ("G", True)],
     },
     {"row": 39, "formule": "SUM", "args": "E37:E38"},
     # Focus R
@@ -259,24 +302,24 @@ INDICATORS = [
     {
         "row": 49,
         "formule": "COUNTIFS",
-        "args": [("B", "PP"), ("D", "R"), ("G", "VRAI")],
+        "args": [("B", "PP"), ("D", "R"), ("G", True)],
     },
     {
         "row": 50,
         "formule": "COUNTIFS",
-        "args": [("B", "PM"), ("D", "R"), ("G", "VRAI")],
+        "args": [("B", "PM"), ("D", "R"), ("G", True)],
     },
     {"row": 51, "formule": "SUM", "args": "E49:E50"},
     # Nouveaux clients (score_prev = N)
     {
         "row": 52,
         "formule": "COUNTIFS",
-        "args": [("B", "PP"), ("E", "N"), ("G", "VRAI")],
+        "args": [("B", "PP"), ("E", "N"), ("G", True)],
     },
     {
         "row": 53,
         "formule": "COUNTIFS",
-        "args": [("B", "PM"), ("E", "N"), ("G", "VRAI")],
+        "args": [("B", "PM"), ("E", "N"), ("G", True)],
     },
     {"row": 54, "formule": "SUM", "args": "E52:E53"},
 ]
@@ -297,7 +340,6 @@ DATA_SCHEMA = DataFrameSchema(
     },
     strict=True,
 )
-
 ```
 </details>
 
@@ -305,13 +347,13 @@ Vous remarquez que `config.py` a évolué par rapport à la [version précédent
 
 Dans notre nouvelle architecture, `config.py` prend une dimension différente. Il est désormais **partagé entre les deux sous-packages :**`financial_reporting` et `streamlit_app` ce qui implique qu'il doit centraliser tout ce dont ils ont besoin en commun.
 
-Plus précisement, quatre choses ont changé :
+Plus précisément, quatre choses ont changé :
 
 **Comme prévu les chemins locaux disparaissent presque entièrement.** `PATH_TEMPLATE` et `PATH_OUTPUT` pointaient vers des fichiers locaux dans le repo. Dans notre nouvelle structure, le template et le reporting final vivent sur MinIO. Le seul artefact local qui subsiste est dans `tmp/` (un dossier temporaire).
 
-**La connexion MinIO devient explicite.** Les variables d'environnement (AWS) étaient déjà injectées automatiquement par SSPCLOUD dans notre environnement. Ce qui change ici c'est qu'on les lit explicitement dans `config.py` pour deux raisons : configurer le filesystem `s3fs` qui en a besoin pour s'authentifier auprès de MinIO et anticiper le déploiement via Docker et ArgoCD où elles devront être montées dans le pod sous forme de secrets.
+**Les identifiants MinIO sont lus par une classe dédiée, `Settings`.** Ils viennent de l'environnement et non du code, ce qui demande un traitement particulier, détaillé juste après.
 
-**On a définit un schéma de données,** on en reparlera dans le module `data.py` mais retenez qu’on décrit ici le schéma attendu des données brutes. On cherche ici à identifier le Schema Drift, c’est à dire un changement silencieux (ou pas) dans la forme des données : une colonne manquante, une nouvelle valeur, une colonne supplémentaire. C’est important d’y penser parce que les pipelines de données sont partagées au sein de l’entreprise, vous en êtes rarement les seuls producteurs et consommateurs. Il faut donc mettre en place des gardes-fous qui évitent la casse. Dans le cas de notre projet, nous sommes d’accord pour dire que c’est un peu *overkill* mais c’était une bonne opportunité pour moi de vous en parler afin que vous puissiez en prendre connaissance.
+**On a défini un schéma de données,** on en reparlera dans le module `data.py` mais retenez qu’on décrit ici le schéma attendu des données brutes. On cherche ici à identifier le Schema Drift, c’est à dire un changement silencieux (ou pas) dans la forme des données : une colonne manquante, une nouvelle valeur, une colonne supplémentaire. C’est important d’y penser parce que les pipelines de données sont partagées au sein de l’entreprise, vous en êtes rarement les seuls producteurs et consommateurs. Il faut donc mettre en place des gardes-fous qui évitent la casse. Dans le cas de notre projet, nous sommes d’accord pour dire que c’est un peu *overkill* mais c’était une bonne opportunité pour moi de vous en parler afin que vous puissiez en prendre connaissance.
 
 **On a aussi configuré un logger**, pour en savoir plus, ça se passe dans la bulle d’infos juste en dessous.
 
@@ -319,11 +361,7 @@ Plus précisement, quatre choses ont changé :
 ## C'est quoi `Loguru` ?
 `Loguru` est un package qui simplifie la gestion des logs d'une application. Le log est une composante de l'**observabilité du code** : il permet de tracer toutes les étapes de nos scripts dans un format standardisé, contrairement à de simples `print()`.
 
-```{.bash}
-uv add loguru
-```
-
-Pour initialiser le *logger*, on commence par un `logger.remove()`. En effet `Loguru` instancie automatiquement un handler par défaut dès qu'on l'importe. Pour personnaliser notre configuration (format, niveau, destination) on le supprime puis on en ajoute un nouveau avec `logger.add()`.
+Vous l'avez déjà ajouté à vos dépendances avec `uv add`. Pour initialiser le *logger*, on commence par un `logger.remove()`. En effet `Loguru` instancie automatiquement un handler par défaut dès qu'on l'importe. Pour personnaliser notre configuration (format, niveau, destination) on le supprime puis on en ajoute un nouveau avec `logger.add()`.
 
 Il existe plusieurs niveaux de logs :
 
@@ -334,6 +372,179 @@ Il existe plusieurs niveaux de logs :
 - `CRITICAL` pour les erreurs très graves
 
 On ne `print()` plus, on logue. La documentation complète est disponible [ici](https://loguru.readthedocs.io/).
+:::
+
+#### Les identifiants MinIO avec `pydantic-settings`
+
+`config.py` contient des valeurs que **vous** écrivez dans le code. Les identifiants `MinIO` viennent de l'**environnement** : `SSP Cloud` les injecte automatiquement dans votre service `VS Code`, et plus tard `Kubernetes` les montera dans le pod à partir d'un secret. Comme ils viennent de l'extérieur, on ne peut pas leur faire confiance aveuglément : une variable peut manquer, être vide ou mal orthographiée.
+
+C'est le rôle de `pydantic-settings` : décrire les variables attendues dans une classe, et les **valider dès la lecture**.
+
+Zoom sur la partie de `config.py` qui s'en charge :
+
+```python
+class Settings(BaseSettings):
+    """Variables d'environnement nécessaires pour accéder au stockage S3.
+
+    Chaque champ correspond à une variable d'environnement du même nom
+    (la casse est ignorée) : `aws_s3_endpoint` lit `AWS_S3_ENDPOINT`.
+    Un champ sans valeur par défaut est obligatoire.
+    """
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        extra="ignore",
+        hide_input_in_errors=True,  # ne jamais afficher les secrets dans une erreur
+    )
+
+    aws_s3_endpoint: str
+    aws_access_key_id: str
+    aws_secret_access_key: SecretStr
+    aws_session_token: SecretStr | None = None
+    s3_bucket: str
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """Lit et valide les paramètres une seule fois, au premier appel."""
+    return Settings()
+```
+
+Quelques points à retenir :
+
+- **Chaque champ lit la variable d'environnement du même nom** : `aws_s3_endpoint` lit `AWS_S3_ENDPOINT`. Pas besoin d'écrire `os.environ.get(...)` partout.
+- **Un champ sans valeur par défaut est obligatoire.** Si `S3_BUCKET` manque, le programme s'arrête immédiatement avec un message qui nomme la variable manquante, au lieu d'échouer trois étapes plus loin avec une erreur obscure de `s3fs`.
+- **`SecretStr` masque les secrets.** Afficher l'objet `Settings` donne `SecretStr('**********')` : un `print` ou un log oublié ne laissera pas fuiter votre clé. Pour la même raison, `hide_input_in_errors=True` empêche `pydantic` de recopier les valeurs reçues dans ses messages d'erreur.
+- **`get_settings()` lit les paramètres au premier appel, pas à l'import.** Importer un module qui en dépend ne plante donc pas : c'est important pour les tests unitaires du chapitre suivant, qui tournent sans aucune variable `MinIO`.
+
+::: {.callout-note}
+## Pourquoi une classe pour les identifiants, et pas pour le reste ?
+La règle est simple : **on valide là où des données entrent dans le programme.** Les données brutes entrent par un fichier `.parquet` : `pandera` les valide. Les identifiants entrent par l'environnement : `pydantic-settings` les valide. Les autres constantes de `config.py` (chemins, indicateurs, schéma) sont écrites par vous, dans le code : il n'y a rien à valider à l'exécution.
+:::
+
+::: {.callout-caution}
+## À vous de jouer
+`SSP Cloud` injecte déjà les variables `AWS_*` dans votre `VS Code`, mais pas le nom de votre bucket.
+
+- À la racine du projet, créez un fichier `.env` contenant `S3_BUCKET=<votre_username_onyxia>`
+- Ajoutez `.env` à votre `.gitignore` : ce fichier est propre à votre environnement et ne doit jamais être commité
+- Vérifiez que vos paramètres sont bien lus :
+
+```{.bash}
+uv run python -c "from medas_financial_reporting.config import get_settings; print(get_settings())"
+```
+
+Vous devez voir vos valeurs, avec la clé secrète masquée. Supprimez temporairement la ligne de votre `.env` et relancez la commande pour voir le message d'erreur.
+:::
+
+::: {.callout-note}
+## Pourquoi une liste de dictionnaires pour `INDICATORS` ?
+On fait ici un choix simple : chaque indicateur est un dictionnaire, et l'ensemble tient dans une liste. Tout le monde n'aurait pas fait ce choix : on aurait pu utiliser des **`dataclass`**, qui donnent une vraie structure à chaque indicateur, avec des champs nommés et typés, et une faute de frappe détectée dès la création de l'objet plutôt qu'à l'exécution.
+
+Ce choix se justifie aussi par le périmètre : nos indicateurs remplissent une seule feuille. Avec un reporting de plusieurs feuilles, ou plusieurs familles d'indicateurs, on les aurait déjà rangés dans des modules à part et décrits avec des `dataclass`.
+
+La liste de dictionnaires reste un bon compromis : elle se lit d'un coup d'œil, n'ajoute aucun concept nouveau, et on voit exactement ce qui se passe quand la boucle transforme chaque entrée en formule Excel.
+
+<details>
+<summary>Voir la version avec des dataclass</summary>
+
+```python
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Count:
+    """Compte les lignes de la feuille de données qui remplissent tous les critères."""
+
+    row: int
+    criteria: tuple[tuple[str, str | bool], ...]  # (colonne, valeur attendue)
+
+    def __post_init__(self) -> None:
+        if not self.criteria:
+            raise ValueError(f"Ligne {self.row} : au moins un critère est requis")
+
+
+@dataclass(frozen=True)
+class Sum:
+    """Additionne une plage de cellules de la feuille Indicateurs."""
+
+    row: int
+    cells: str  # par exemple "E8:E9"
+
+
+INDICATORS: list[Count | Sum] = [
+    # Répartition PP/PM
+    Count(8, (("B", "PP"),)),
+    Count(9, (("B", "PM"),)),
+    Sum(10, "E8:E9"),
+    # Scores V/O/R/S
+    Count(14, (("B", "PP"), ("D", "V"))),
+    Count(15, (("B", "PP"), ("D", "O"))),
+    Count(16, (("B", "PP"), ("D", "R"))),
+    Count(17, (("B", "PP"), ("D", "S"))),
+    Sum(18, "E14:E17"),
+    # DRC Complet
+    Count(22, (("B", "PP"), ("G", True))),
+    Count(23, (("B", "PM"), ("G", True))),
+    Sum(24, "E22:E23"),
+    # Focus V/O
+    Count(28, (("B", "PP"), ("D", "V"))),
+    Count(29, (("B", "PM"), ("D", "V"))),
+    Sum(30, "E28:E29"),
+    Count(31, (("B", "PP"), ("D", "O"))),
+    Count(32, (("B", "PM"), ("D", "O"))),
+    Sum(33, "E31:E32"),
+    # Focus V/O avec DRC complet
+    Count(34, (("B", "PP"), ("D", "V"), ("G", True))),
+    Count(35, (("B", "PM"), ("D", "V"), ("G", True))),
+    Sum(36, "E34:E35"),
+    Count(37, (("B", "PP"), ("D", "O"), ("G", True))),
+    Count(38, (("B", "PM"), ("D", "O"), ("G", True))),
+    Sum(39, "E37:E38"),
+    # Focus R
+    Count(43, (("B", "PP"), ("D", "R"))),
+    Count(44, (("B", "PM"), ("D", "R"))),
+    Sum(45, "E43:E44"),
+    Count(46, (("D", "R"), ("F", "AUTO"))),
+    Count(47, (("D", "R"), ("F", "MANUEL"))),
+    Sum(48, "E46:E47"),
+    # R avec DRC complet
+    Count(49, (("B", "PP"), ("D", "R"), ("G", True))),
+    Count(50, (("B", "PM"), ("D", "R"), ("G", True))),
+    Sum(51, "E49:E50"),
+    # Nouveaux clients (score_prev = N)
+    Count(52, (("B", "PP"), ("E", "N"), ("G", True))),
+    Count(53, (("B", "PM"), ("E", "N"), ("G", True))),
+    Sum(54, "E52:E53"),
+]
+
+
+def criterion(value: str | bool) -> str:
+    # Un booléen s'écrit TRUE / FALSE sans guillemets : seule écriture
+    # comprise quelle que soit la langue du tableur
+    if isinstance(value, bool):
+        return "TRUE" if value else "FALSE"
+    return f'"{value}"'
+
+
+def to_formula(indicator: Count | Sum, data_sheet: str = "DATA") -> str:
+    """Traduit un indicateur en formule Excel."""
+    if isinstance(indicator, Sum):
+        return f"=SUM({indicator.cells})"
+    conditions = ", ".join(
+        f"{data_sheet}!{col}:{col}, {criterion(val)}" for col, val in indicator.criteria
+    )
+    function = "COUNTIF" if len(indicator.criteria) == 1 else "COUNTIFS"
+    return f"={function}({conditions})"
+```
+
+La boucle de `fill_indicators` se réduit alors à :
+
+```python
+for indicator in indicators:
+    ws[f"E{indicator.row}"] = to_formula(indicator, data_sheet)
+```
+</details>
 :::
 
 ### storage.py
@@ -355,29 +566,28 @@ import s3fs
 from loguru import logger
 
 from medas_financial_reporting.config import (
-    AWS_ACCESS_KEY_ID,
-    AWS_SECRET_ACCESS_KEY,
-    AWS_SESSION_TOKEN,
     LOCAL_OUTPUT,
     LOCAL_TEMPLATE,
     LOCAL_TMP_DIR,
     S3_DATA_PROCESSED_KEY,
-    S3_ENDPOINT,
     S3_OUTPUT_KEY,
     TEMPLATE_URL,
+    get_settings,
 )
 
 
 def get_fs() -> s3fs.S3FileSystem:
     """Retourne un filesystem S3 authentifié."""
-    endpoint = S3_ENDPOINT
+    settings = get_settings()
+    endpoint = settings.aws_s3_endpoint
     if not endpoint.startswith(("http://", "https://")):
         endpoint = f"https://{endpoint}"
+    token = settings.aws_session_token
     return s3fs.S3FileSystem(
         endpoint_url=endpoint,
-        key=AWS_ACCESS_KEY_ID,
-        secret=AWS_SECRET_ACCESS_KEY,
-        token=AWS_SESSION_TOKEN or None,
+        key=settings.aws_access_key_id,
+        secret=settings.aws_secret_access_key.get_secret_value(),
+        token=token.get_secret_value() if token else None,
     )
 
 
@@ -460,7 +670,6 @@ def read_reporting(fs: s3fs.S3FileSystem, bucket: str) -> bytes:
     except Exception as e:
         logger.error(f"Impossible de charger le reporting : {e}")
         raise RuntimeError(f"Impossible de charger le reporting : {e}") from e
-
 ```
 </details>
 
@@ -468,7 +677,7 @@ La gestion des erreurs est volontairement simple ici : un `try/except` avec logg
 
 ### data.py
 
-Ce module a trois responsabilités : récupérer les données brutes, les nettoyer et persister les données transformées sur `MinIO` dans le dossier `processed/`.
+Ce module a deux responsabilités : récupérer et valider les données brutes, puis les nettoyer. La sauvegarde des données nettoyées sur `MinIO` reste dans `storage.py` : `data.py` ne sait pas où les données seront stockées.
 
 <details>
 <summary>Afficher le code</summary>
@@ -476,15 +685,15 @@ Ce module a trois responsabilités : récupérer les données brutes, les nettoy
 ```python
 """Data retrieval, cleaning and validation functions."""
 
-import s3fs
 import pandas as pd
 import pandera.pandas as pa
 from loguru import logger
 
 from medas_financial_reporting.config import (
-    DATA_URL,
     DATA_SCHEMA,
+    DATA_URL,
 )
+
 
 def get_data() -> pd.DataFrame:
     """
@@ -510,6 +719,7 @@ def get_data() -> pd.DataFrame:
         logger.critical(f"Impossible de charger les données : {e}")
         raise RuntimeError(f"Impossible de charger les données : {e}") from e
 
+
 def clean_data(df: pd.DataFrame) -> pd.DataFrame:
     """
     Applique les transformations métier sur les données brutes.
@@ -528,11 +738,6 @@ def clean_data(df: pd.DataFrame) -> pd.DataFrame:
     )
     logger.success(f"{len(df)} lignes nettoyées")
     return df
-
-# if __name__ == "__main__":
-#     df = get_data()
-#     print(df.head())
-
 ```
 </details>
 
@@ -552,7 +757,13 @@ Le logging trace chaque étape : chargement, validation, nettoyage. C'est ce qui
 
 :::
 
-Pour vérifier la bonne exécution, décommentez le bloc `if __name__ == "__main__"` en bas de `data.py` puis lancez `uv run medas_financial_reporting/financial_reporting/data.py`. Si vous obtenez le même affichage que moi, vous êtes sur la bonne voie !
+Pour vérifier la bonne exécution, lancez depuis la racine du projet :
+
+```{.bash}
+uv run python -c "from medas_financial_reporting.financial_reporting.data import get_data; print(get_data().head())"
+```
+
+Si vous obtenez le même affichage que moi, vous êtes sur la bonne voie ! On évite de laisser un bloc `if __name__ == "__main__"` commenté dans un module : c'est du code mort, et le chapitre suivant nous donnera une bien meilleure façon de vérifier notre code, les tests.
 
 ::: {style="text-align: center;"}
 ![](../images/image-08.png)
@@ -581,6 +792,7 @@ from medas_financial_reporting.config import (
     SHEET_INDICATORS,
 )
 
+
 def write_data_to_excel(
     df: pd.DataFrame, input_path: Path | str = LOCAL_TEMPLATE
 ) -> None:
@@ -604,6 +816,7 @@ def write_data_to_excel(
         logger.error(f"Impossible d'insérer les données : {e}")
         raise RuntimeError(f"Impossible d'insérer les données : {e}") from e
 
+
 def fill_indicators(
     input_path: Path | str = LOCAL_TEMPLATE,
     output_path: Path | str = LOCAL_OUTPUT,
@@ -620,12 +833,19 @@ def fill_indicators(
     """
     logger.info("Remplissage des indicateurs")
 
-    def formula_countif(col: str, val: str) -> str:
-        return f'=COUNTIF({data_sheet}!{col}:{col}, "{val}")'
+    def criterion(val: str | bool) -> str:
+        # Un booléen s'écrit TRUE / FALSE sans guillemets : seule écriture
+        # comprise quelle que soit la langue du tableur
+        if isinstance(val, bool):
+            return "TRUE" if val else "FALSE"
+        return f'"{val}"'
 
-    def formula_countifs(pairs: list[tuple[str, str]]) -> str:
+    def formula_countif(col: str, val: str | bool) -> str:
+        return f"=COUNTIF({data_sheet}!{col}:{col}, {criterion(val)})"
+
+    def formula_countifs(pairs: list[tuple[str, str | bool]]) -> str:
         conditions = ", ".join(
-            f'{data_sheet}!{col}:{col}, "{val}"' for col, val in pairs
+            f"{data_sheet}!{col}:{col}, {criterion(val)}" for col, val in pairs
         )
         return f"=COUNTIFS({conditions})"
 
@@ -649,11 +869,15 @@ def fill_indicators(
     wb.save(output_path)
     wb.close()
     logger.success(f"Reporting généré : {output_path}")
-
 ```
 </details>
 
-Vous reconnaitrez ici les fonctions du TD, quasiment inchangées, on a juste ajouté quelques logs pour notre application. C'est voulu puisque la logique métier n'a pas bougé, c'est l'architecture autour qui a évolué.
+Vous reconnaîtrez ici les fonctions du TD, quasiment inchangées : on a surtout ajouté des logs. C'est voulu, la logique métier n'a pas bougé, c'est l'architecture autour qui a évolué.
+
+::: {.callout-warning}
+## `"VRAI"` ou `TRUE` ?
+Une seule correction de fond par rapport au TD : la colonne `drc_complet` contient des booléens, et le critère s'écrit désormais `TRUE`, sans guillemets, au lieu de `"VRAI"`. Le critère `"VRAI"` ne fonctionne que dans un Excel en français : ouvert dans un tableur en anglais, ou relu par un autre programme, chaque indicateur qui en dépend vaut 0, sans la moindre erreur. C'est le rôle de la petite fonction `criterion` : traduire chaque valeur dans l'écriture que tout tableur comprend.
+:::
 
 ### main.py
 
@@ -665,34 +889,30 @@ C'est le chef d'orchestre et le point d’entrée pour notre sous-package *finan
 ```python
 """Entry point for the financial reporting pipeline."""
 
-from medas_financial_reporting import (
+from medas_financial_reporting.config import LOCAL_TMP_DIR, get_settings
+from medas_financial_reporting.financial_reporting.data import clean_data, get_data
+from medas_financial_reporting.financial_reporting.reporting import (
+    fill_indicators,
+    write_data_to_excel,
+)
+from medas_financial_reporting.storage import (
     download_template,
     get_fs,
     init_minio_structure,
     save_processed_data,
     upload_reporting,
 )
-from medas_financial_reporting.config import (
-    LOCAL_TMP_DIR,
-    S3_BUCKET,
-)
-from medas_financial_reporting.financial_reporting import (
-    clean_data,
-    fill_indicators,
-    get_data,
-    write_data_to_excel,
-)
 
 
 def main() -> None:
-
-    bucket = S3_BUCKET
+    # Lire et valider les paramètres : échoue tout de suite si une variable manque
+    bucket = get_settings().s3_bucket
 
     LOCAL_TMP_DIR.mkdir(exist_ok=True)
-    # Intialiser le filesystem
+    # Initialiser le filesystem
     fs = get_fs()
 
-    # Créer la structure sur MinIO si elles n'existent pas
+    # Créer la structure sur MinIO si elle n'existe pas
     init_minio_structure(fs, bucket)
 
     # Récupérer et valider les données brutes
@@ -717,19 +937,20 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-
 ```
 </details>
 
 Regardez `main()` : des étapes lisibles comme une recette. Pas de logique métier ici, pas de formules Excel ni de transformations. Chaque ligne dit ce qui se passe, dans quel ordre et avec quoi. C’est vers quoi on devrait tendre quand on veut faire du code simple mais efficace.
 
-Pour terminer cette partie, assurez-vous d’avoir lancer votre `main.py` et d’obtenir les mêmes logs que moi, n’oubliez pas de consulter votre `MinIO` pour voir si le fichier est bien présent ainsi que de le télécharger pour s’assurer des bonnes transformations.
+Pour terminer cette partie, lancez `uv run src/medas_financial_reporting/financial_reporting/main.py`, vérifiez que vous obtenez les mêmes logs que moi et n’oubliez pas de consulter votre `MinIO` pour voir si le fichier est bien présent ainsi que de le télécharger pour s’assurer des bonnes transformations.
 
 ![image.png](../images/image-09.png)
 
 ::: {.callout-caution}
-## Erreur possible : credentials MinIO expirés
-Il est possible que votre pipeline bloque en plein milieu sans message d'erreur clair. Cela arrive généralement quand les credentials `MinIO` ont expiré. Pour vérifier, comparez les valeurs de votre terminal avec celles affichées dans le DataLab sous **Stockage de données > Options** (le bouton en forme d'engrenage).
+## Erreur possible : credentials MinIO absents ou expirés
+Si une variable manque (par exemple `S3_BUCKET` absent de votre `.env`), `pydantic-settings` arrête le pipeline dès le départ et nomme la variable en cause.
+
+En revanche, il ne peut pas savoir si un identifiant a **expiré** : sur `SSP Cloud`, les jetons d'accès durent quelques jours. Il est alors possible que votre pipeline bloque en plein milieu sans message d'erreur clair. Cela arrive généralement quand les credentials `MinIO` ont expiré. Pour vérifier, comparez les valeurs de votre terminal avec celles affichées dans le DataLab sous **Stockage de données > Options** (le bouton en forme d'engrenage).
 
 ![](../images/image-10.png)
 
@@ -762,7 +983,9 @@ D'abord, les imports. Vous avez dû vous en rendre compte, ils sont trop longs e
 from medas_financial_reporting.financial_reporting.data import get_data, clean_data
 ```
 
-Bonne nouvelle, sachez que l’on peut gagner un niveau en déclarant une API publique dans `__init__.py`. Ce fichier, jusqu'ici vide, va servir à exposer explicitement ce que le sous-package rend accessible de l'extérieur, voyez ça comme un étagère sur laquelle vous pouvez déposer les fonctions utilisables par d’autres modules :
+Bonne nouvelle, sachez que l’on peut gagner un niveau en déclarant une API publique dans `__init__.py`. Ce fichier, jusqu'ici vide, va servir à exposer explicitement ce que le sous-package rend accessible de l'extérieur, voyez ça comme une étagère sur laquelle vous pouvez déposer les fonctions utilisables par d’autres modules.
+
+Dans `src/medas_financial_reporting/financial_reporting/__init__.py` :
 
 ```python
 from medas_financial_reporting.financial_reporting.data import get_data, clean_data
@@ -774,18 +997,46 @@ from medas_financial_reporting.financial_reporting.reporting import (
 __all__ = ["get_data", "clean_data", "write_data_to_excel", "fill_indicators"]
 ```
 
+Faisons de même pour les fonctions de `storage.py`, dans le `__init__.py` à la racine du package, `src/medas_financial_reporting/__init__.py` :
+
+```python
+from medas_financial_reporting.storage import (
+    download_template,
+    get_fs,
+    init_minio_structure,
+    save_processed_data,
+    upload_reporting,
+)
+
+__all__ = [
+    "init_minio_structure",
+    "upload_reporting",
+    "get_fs",
+    "download_template",
+    "save_processed_data",
+]
+```
+
 `__all__` est la convention Python pour déclarer ce qui est public. Ce qui est dedans est stable et documenté, ce qui n'y est pas est un détail d'implémentation. Les imports dans `main.py` deviennent :
 
 ```python
+from medas_financial_reporting import (
+    download_template,
+    get_fs,
+    init_minio_structure,
+    save_processed_data,
+    upload_reporting,
+)
+from medas_financial_reporting.config import LOCAL_TMP_DIR, get_settings
 from medas_financial_reporting.financial_reporting import (
-    get_data,
     clean_data,
-    write_data_to_excel,
     fill_indicators,
+    get_data,
+    write_data_to_excel,
 )
 ```
 
-Je vous accorde que le gain est minime mais nous sommes là pour découvrir les bonnes pratiques, le jour où vous écrierez un package à rallonge, vous me remercierez, c’est promis.
+Je vous accorde que le gain est minime mais nous sommes là pour découvrir les bonnes pratiques, le jour où vous écrirez un package à rallonge, vous me remercierez, c’est promis.
 
 Deuxième amélioration : les commandes. 
 
