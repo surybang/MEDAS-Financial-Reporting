@@ -7,29 +7,28 @@ import s3fs
 from loguru import logger
 
 from medas_financial_reporting.config import (
-    AWS_ACCESS_KEY_ID,
-    AWS_SECRET_ACCESS_KEY,
-    AWS_SESSION_TOKEN,
     LOCAL_OUTPUT,
     LOCAL_TEMPLATE,
     LOCAL_TMP_DIR,
     S3_DATA_PROCESSED_KEY,
-    S3_ENDPOINT,
     S3_OUTPUT_KEY,
     TEMPLATE_URL,
+    get_settings,
 )
 
 
 def get_fs() -> s3fs.S3FileSystem:
     """Retourne un filesystem S3 authentifié."""
-    endpoint = S3_ENDPOINT
+    settings = get_settings()
+    endpoint = settings.aws_s3_endpoint
     if not endpoint.startswith(("http://", "https://")):
         endpoint = f"https://{endpoint}"
+    token = settings.aws_session_token
     return s3fs.S3FileSystem(
         endpoint_url=endpoint,
-        key=AWS_ACCESS_KEY_ID,
-        secret=AWS_SECRET_ACCESS_KEY,
-        token=AWS_SESSION_TOKEN or None,
+        key=settings.aws_access_key_id,
+        secret=settings.aws_secret_access_key.get_secret_value(),
+        token=token.get_secret_value() if token else None,
     )
 
 
@@ -56,9 +55,8 @@ def upload_reporting(fs: s3fs.S3FileSystem, bucket: str) -> None:
         raise RuntimeError(f"Impossible d'uploader le reporting : {e}") from e
 
 
-def init_minio_structure(fs: s3fs.S3FileSystem, bucket):
-    """Génère le bucket et la structure attendue si elle n'existe pas."""  # noqa: E501
-
+def init_minio_structure(fs: s3fs.S3FileSystem, bucket: str) -> None:
+    """Génère le bucket et la structure de dossiers si elle n'existe pas."""
     if not fs.exists(bucket):
         fs.mkdir(bucket)
         logger.info(f"Bucket {bucket} créé")
@@ -75,7 +73,7 @@ def init_minio_structure(fs: s3fs.S3FileSystem, bucket):
             with fs.open(path, "wb") as f:
                 f.write(b"")
                 logger.debug(f"Dossier créé : {path}")
-    logger.info("Structure minio déjà existante")
+    logger.info("Structure MinIO prête")
 
 
 def save_processed_data(fs: s3fs.S3FileSystem, df: pd.DataFrame, bucket: str) -> None:

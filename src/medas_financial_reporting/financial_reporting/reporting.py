@@ -54,12 +54,19 @@ def fill_indicators(
     """
     logger.info("Remplissage des indicateurs")
 
-    def formula_countif(col: str, val: str) -> str:
-        return f'=COUNTIF({data_sheet}!{col}:{col}, "{val}")'
+    def criterion(val: str | bool) -> str:
+        # Un booléen s'écrit TRUE / FALSE sans guillemets : seule écriture
+        # comprise quelle que soit la langue du tableur
+        if isinstance(val, bool):
+            return "TRUE" if val else "FALSE"
+        return f'"{val}"'
 
-    def formula_countifs(pairs: list[tuple[str, str]]) -> str:
+    def formula_countif(col: str, val: str | bool) -> str:
+        return f"=COUNTIF({data_sheet}!{col}:{col}, {criterion(val)})"
+
+    def formula_countifs(pairs: list[tuple[str, str | bool]]) -> str:
         conditions = ", ".join(
-            f'{data_sheet}!{col}:{col}, "{val}"' for col, val in pairs
+            f"{data_sheet}!{col}:{col}, {criterion(val)}" for col, val in pairs
         )
         return f"=COUNTIFS({conditions})"
 

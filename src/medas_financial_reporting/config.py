@@ -3,10 +3,13 @@
 import os
 import sys
 from datetime import datetime
+from functools import lru_cache
 from pathlib import Path
 
 from loguru import logger
 from pandera.pandas import Check, Column, DataFrameSchema, Timestamp
+from pydantic import SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Logger
 LOG_LEVEL = os.environ.get("LOG_LEVEL", "INFO")
@@ -24,12 +27,34 @@ DATA_URL = "https://minio.lab.sspcloud.fr/fabienhos/MEDAS-FinancialReporting/dat
 # Template URL
 TEMPLATE_URL = "https://minio.lab.sspcloud.fr/fabienhos/MEDAS-FinancialReporting/template/template_reporting.xlsx"  # noqa: E501
 
-# MinIO
-S3_ENDPOINT = os.environ.get("AWS_S3_ENDPOINT", "")
-AWS_ACCESS_KEY_ID = os.environ.get("AWS_ACCESS_KEY_ID", "")
-AWS_SECRET_ACCESS_KEY = os.environ.get("AWS_SECRET_ACCESS_KEY", "")
-AWS_SESSION_TOKEN = os.environ.get("AWS_SESSION_TOKEN", "")
-S3_BUCKET = os.environ.get("S3_BUCKET", "fabienhos")
+
+# Identifiants MinIO : lus dans l'environnement, validés au premier appel
+class Settings(BaseSettings):
+    """Variables d'environnement nécessaires pour accéder au stockage S3.
+
+    Chaque champ correspond à une variable d'environnement du même nom
+    (la casse est ignorée) : `aws_s3_endpoint` lit `AWS_S3_ENDPOINT`.
+    Un champ sans valeur par défaut est obligatoire.
+    """
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        extra="ignore",
+        hide_input_in_errors=True,  # ne jamais afficher les secrets dans une erreur
+    )
+
+    aws_s3_endpoint: str
+    aws_access_key_id: str
+    aws_secret_access_key: SecretStr
+    aws_session_token: SecretStr | None = None
+    s3_bucket: str
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """Lit et valide les paramètres une seule fois, au premier appel."""
+    return Settings()
+
 
 # Chemins MinIO
 S3_DATA_PROCESSED_KEY = "MEDAS-FinancialReporting/data/processed/financial_data.parquet"
@@ -57,8 +82,8 @@ INDICATORS = [
     {"row": 17, "formule": "COUNTIFS", "args": [("B", "PP"), ("D", "S")]},
     {"row": 18, "formule": "SUM", "args": "E14:E17"},
     # DRC Complet
-    {"row": 22, "formule": "COUNTIFS", "args": [("B", "PP"), ("G", "VRAI")]},
-    {"row": 23, "formule": "COUNTIFS", "args": [("B", "PM"), ("G", "VRAI")]},
+    {"row": 22, "formule": "COUNTIFS", "args": [("B", "PP"), ("G", True)]},
+    {"row": 23, "formule": "COUNTIFS", "args": [("B", "PM"), ("G", True)]},
     {"row": 24, "formule": "SUM", "args": "E22:E23"},
     # Focus V/O
     {"row": 28, "formule": "COUNTIFS", "args": [("B", "PP"), ("D", "V")]},
@@ -71,23 +96,23 @@ INDICATORS = [
     {
         "row": 34,
         "formule": "COUNTIFS",
-        "args": [("B", "PP"), ("D", "V"), ("G", "VRAI")],
+        "args": [("B", "PP"), ("D", "V"), ("G", True)],
     },
     {
         "row": 35,
         "formule": "COUNTIFS",
-        "args": [("B", "PM"), ("D", "V"), ("G", "VRAI")],
+        "args": [("B", "PM"), ("D", "V"), ("G", True)],
     },
     {"row": 36, "formule": "SUM", "args": "E34:E35"},
     {
         "row": 37,
         "formule": "COUNTIFS",
-        "args": [("B", "PP"), ("D", "O"), ("G", "VRAI")],
+        "args": [("B", "PP"), ("D", "O"), ("G", True)],
     },
     {
         "row": 38,
         "formule": "COUNTIFS",
-        "args": [("B", "PM"), ("D", "O"), ("G", "VRAI")],
+        "args": [("B", "PM"), ("D", "O"), ("G", True)],
     },
     {"row": 39, "formule": "SUM", "args": "E37:E38"},
     # Focus R
@@ -101,24 +126,24 @@ INDICATORS = [
     {
         "row": 49,
         "formule": "COUNTIFS",
-        "args": [("B", "PP"), ("D", "R"), ("G", "VRAI")],
+        "args": [("B", "PP"), ("D", "R"), ("G", True)],
     },
     {
         "row": 50,
         "formule": "COUNTIFS",
-        "args": [("B", "PM"), ("D", "R"), ("G", "VRAI")],
+        "args": [("B", "PM"), ("D", "R"), ("G", True)],
     },
     {"row": 51, "formule": "SUM", "args": "E49:E50"},
     # Nouveaux clients (score_prev = N)
     {
         "row": 52,
         "formule": "COUNTIFS",
-        "args": [("B", "PP"), ("E", "N"), ("G", "VRAI")],
+        "args": [("B", "PP"), ("E", "N"), ("G", True)],
     },
     {
         "row": 53,
         "formule": "COUNTIFS",
-        "args": [("B", "PM"), ("E", "N"), ("G", "VRAI")],
+        "args": [("B", "PM"), ("E", "N"), ("G", True)],
     },
     {"row": 54, "formule": "SUM", "args": "E52:E53"},
 ]

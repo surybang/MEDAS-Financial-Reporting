@@ -7,10 +7,7 @@ from medas_financial_reporting import (
     save_processed_data,
     upload_reporting,
 )
-from medas_financial_reporting.config import (
-    LOCAL_TMP_DIR,
-    S3_BUCKET,
-)
+from medas_financial_reporting.config import LOCAL_TMP_DIR, get_settings
 from medas_financial_reporting.financial_reporting import (
     clean_data,
     fill_indicators,
@@ -20,14 +17,14 @@ from medas_financial_reporting.financial_reporting import (
 
 
 def main() -> None:
-
-    bucket = S3_BUCKET
+    # Lire et valider les paramètres : échoue tout de suite si une variable manque
+    bucket = get_settings().s3_bucket
 
     LOCAL_TMP_DIR.mkdir(exist_ok=True)
-    # Intialiser le filesystem
+    # Initialiser le filesystem
     fs = get_fs()
 
-    # Créer la structure sur MinIO si elles n'existent pas
+    # Créer la structure sur MinIO si elle n'existe pas
     init_minio_structure(fs, bucket)
 
     # Récupérer et valider les données brutes
