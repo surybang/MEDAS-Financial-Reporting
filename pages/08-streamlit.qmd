@@ -39,6 +39,12 @@ On pourrait imaginer que l'application mérite son propre repo, indépendant du 
 
 ## Le code
 
+L'application a besoin de deux nouvelles dépendances : `streamlit` pour l'interface et `matplotlib` pour les graphiques. Ce sont des dépendances de production, sans `--dev` : l'image `Docker` en aura besoin.
+
+```bash
+uv add streamlit matplotlib
+```
+
 Pour lancer l'application, il nous faut un entrypoint comme on l'a fait pour le reporting. ⬇
 
 ::: {.callout-caution}

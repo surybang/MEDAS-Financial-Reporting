@@ -83,7 +83,7 @@ Indice : l'expansion d'accolades du shell (`{a,b,c}`) permet de créer plusieurs
 git switch -c development
 mkdir -p src/medas_financial_reporting/{financial_reporting,streamlit_app} tests notebooks
 touch src/medas_financial_reporting/__init__.py
-touch src/medas_financial_reporting/config.py
+touch src/medas_financial_reporting/{config.py,storage.py}
 touch src/medas_financial_reporting/financial_reporting/{__init__.py,main.py,data.py,reporting.py}
 touch src/medas_financial_reporting/streamlit_app/{__init__.py,app.py}
 git mv notebook.ipynb notebooks/notebook.ipynb
@@ -428,6 +428,7 @@ La règle est simple : **on valide là où des données entrent dans le programm
 
 - À la racine du projet, créez un fichier `.env` contenant `S3_BUCKET=<votre_username_onyxia>`
 - Ajoutez `.env` à votre `.gitignore` : ce fichier est propre à votre environnement et ne doit jamais être commité
+- Ajoutez-y aussi `tmp/` : c'est là que le pipeline écrit le template et le reporting avant de les envoyer sur `MinIO`. Ces fichiers sont des produits du pipeline, pas du code : ils n'ont rien à faire dans `Git`
 - Vérifiez que vos paramètres sont bien lus :
 
 ```{.bash}
@@ -1046,6 +1047,8 @@ Deuxième amélioration : les commandes.
 [project.scripts]
 reporting = "medas_financial_reporting.financial_reporting.main:main"
 ```
+
+Si vous avez initialisé le projet avec `uv init --package`, votre `pyproject.toml` contient déjà une section `[project.scripts]` avec une commande `medas-financial-reporting`. Remplacez cette ligne par la nôtre plutôt que d'ajouter une seconde section : un fichier `TOML` ne peut pas déclarer deux fois la même section, et `uv` refuserait de le lire.
 
 Puis testez dans votre Terminal avec `uv run reporting` 😊.
 

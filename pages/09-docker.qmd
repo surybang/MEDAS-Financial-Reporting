@@ -148,6 +148,9 @@ RUN useradd --create-home --uid 1000 appuser \
 # On bascule sur cet utilisateur : tout ce qui suit tourne sans privilèges admin
 USER appuser
 
+# Au démarrage, uv run utilise l'environnement installé au build, sans le resynchroniser
+ENV UV_NO_SYNC=1
+
 # Port exposé par Streamlit
 EXPOSE 8501
 
@@ -156,6 +159,11 @@ CMD ["uv", "run", "app"]
 ```
 
 </details>
+
+::: {.callout-note}
+## Pourquoi `UV_NO_SYNC` ?
+Par défaut, `uv run` vérifie l'environnement avant chaque lancement et installe ce qui manque, y compris les dépendances de développement. Dans l'image, elles ont été volontairement écartées par `--no-dev` : sans cette variable, chaque démarrage du conteneur téléchargerait `pytest` et `ruff`. Le conteneur dépendrait alors d'un accès à internet pour démarrer, et l'image ne serait plus ce qu'on a testé. `UV_NO_SYNC=1` demande à `uv run` de lancer l'environnement tel qu'il a été construit.
+:::
 
 ::: {.callout-important}
 

@@ -263,6 +263,7 @@ La création d'un `Secret Kubernetes` demande des droits d'administration sur le
 ::: {.callout-caution}
 ## À vous de jouer
 - Depuis le catalogue `Onyxia`, lancez un service **VS Code** avec le **rôle admin** sur votre namespace
+- Si ce n'est pas déjà fait, commitez et poussez `s3/policy.json` et le script sur `GitHub`
 - Clonez votre dépôt `GitOps` dans ce service et placez-vous à sa racine :
 
 ```bash
@@ -686,13 +687,9 @@ ARG APP_VERSION=
 ENV APP_VERSION=${APP_VERSION}
 ```
 
-Ensuite, dans `app.py`, on remplace le bloc `try` / `except` du chapitre 8 par une fonction qui lit d'abord cette variable, et garde la version du package en secours pour le développement local :
+Ensuite, dans `app.py`, on remplace le bloc `try` / `except` du chapitre 8 par une fonction qui lit d'abord cette variable, et garde la version du package en secours pour le développement local. Ajoutez `import os` avec les autres imports, en haut du fichier, puis remplacez le bloc par :
 
 ```python
-import os
-from importlib.metadata import PackageNotFoundError, version
-
-
 def get_app_version() -> str:
     """Version de l'image injectée par la CI, sinon celle du package."""
     if image_version := os.environ.get("APP_VERSION"):
@@ -710,9 +707,15 @@ Une image publiée par le tag `v0.0.1` affichera `0.0.1`. En local, `uv run app`
 
 ### Livrer la version
 
-Ensuite, on crée une version. Modifiez un élément visible de l'application (par exemple le titre dans la sidebar `Streamlit`), commitez puis faites un tag :
+Ensuite, on crée une version. Modifiez un élément visible de l'application (par exemple le titre dans la sidebar `Streamlit`) et faites-le arriver sur `main` par le chemin habituel : `feat-*`, puis `development`, puis `main`, avec une PR à chaque étape. Une version se tague toujours sur `main`, puisque c'est le code relu et intégré qu'on livre.
+
+Alignez aussi la version du `pyproject.toml` sur celle du tag, dans la même PR : `uv version 0.0.1`. Ce n'est plus elle que l'image affiche, mais elle reste la version de votre package en local, et un `pyproject.toml` qui dit autre chose que le tag sème le doute.
+
+Une fois la PR fusionnée, depuis `main` à jour :
 
 ```bash
+git switch main
+git pull
 git tag -a v0.0.1 -m "Première version de l'application Streamlit"
 git push --tags
 ```
