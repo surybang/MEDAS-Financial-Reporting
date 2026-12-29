@@ -3,11 +3,11 @@ name: Docker
 on:
   push:
     branches:
-      - feat-docker
       - development
       - main
     tags:
-    - "v*"
+      - "v*"
+  pull_request:
   workflow_dispatch:
 
 jobs:
@@ -18,35 +18,31 @@ jobs:
       - name: 📦 Cloner le dépôt
         uses: actions/checkout@v4
 
-      - name: 🔐 Connexion à Docker Hub
-        uses: docker/login-action@v3
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-
       - name: 🏷️ Générer les tags de l'image
         id: meta
         uses: docker/metadata-action@v5
         with:
           images: ${{ secrets.DOCKERHUB_USERNAME }}/medas-financial-reporting
+          # Seul un tag Git vX.Y.Z produit une image publiable : X.Y.Z et latest
           tags: |
-            type=ref,event=branch
             type=semver,pattern={{version}}
-            type=raw,value=latest,enable={{is_default_branch}}
+          flavor: |
+            latest=${{ startsWith(github.ref, 'refs/tags/v') }}
 
-      - name: 🏗️ Build et push de l'image
+      - name: 🏗️ Build de l'image (sans publication)
         uses: docker/build-push-action@v6
         with:
           context: .
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
+          load: true
+          tags: medas-financial-reporting:test
+          build-args: |
+            APP_VERSION=${{ steps.meta.outputs.version }}
 
       - name: 🚀 Démarrer le conteneur
         run: |
           docker run -d --name medas-app \
             -p 8501:8501 \
-            ${{ secrets.DOCKERHUB_USERNAME }}/medas-financial-reporting:latest
+            medas-financial-reporting:test
 
       - name: ⏳ Attendre que le site réponde
         run: |
@@ -65,3 +61,22 @@ jobs:
       - name: 🧹 Nettoyage
         if: always()
         run: docker rm -f medas-app
+
+      # Publication : uniquement pour un tag de release, et seulement si le test a réussi
+      - name: 🔐 Connexion à Docker Hub
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: 📤 Publier l'image
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            APP_VERSION=${{ steps.meta.outputs.version }}

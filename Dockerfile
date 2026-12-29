@@ -29,5 +29,9 @@ USER appuser
 # Port exposé par Streamlit
 EXPOSE 8501
 
+# Version de l'image, transmise par la CI (vide en build local)
+ARG APP_VERSION=
+ENV APP_VERSION=${APP_VERSION}
+
 # Commande de démarrage : on réutilise notre entrypoint uv
 CMD ["uv", "run", "app"]
