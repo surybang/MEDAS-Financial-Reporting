@@ -132,17 +132,123 @@ Finalement, le problème ici c'est le couplage. Mettre la configuration dans un 
 - Ajoutez-y un dossier `deployment/` qui contiendra nos manifests `Kubernetes`.
 :::
 
-Nous allons y placer quatre fichiers de déploiement `Kubernetes`. Avant de copier les solutions, un mot sur le rôle de chacun. N'hésitez pas à vous appuyer sur la [documentation officielle Kubernetes](https://kubernetes.io/docs/concepts/workloads/controllers/deployment/) pour les écrire.
+Nous allons y placer trois fichiers de déploiement `Kubernetes`, puis un quatrième pour le pipeline. Avant de copier les solutions, un mot sur le rôle de chacun. N'hésitez pas à vous appuyer sur la [documentation officielle Kubernetes](https://kubernetes.io/docs/concepts/workloads/controllers/deployment/) pour les écrire.
 
-- `minio.yaml` déploie notre instance de stockage `MinIO` et son service interne, sur lequel l'application écrit les données nettoyées et le reporting.
 - `deployment.yaml` décrit **quoi** déployer : quelle image, combien de réplicas, quelles variables d'environnement.
 - `service.yaml` expose les pods **à l'intérieur** du cluster, en donnant un point d'accès stable.
 - `ingress.yaml` expose le service **à l'extérieur** en associant une URL publique à notre application.
 
 
-### La gestion des Secrets
+### Des identifiants pour l'application : le compte de service
 
-Au risque de me répéter, nos credentials ne doivent jamais finir en clair dans un dépôt, même privé. On ne les met donc pas dans nos manifests : on crée un **Secret Kubernetes** directement dans notre `namespace` et nos manifests le référenceront sans jamais contenir sa valeur.
+Notre application lit et écrit dans votre espace `MinIO` de `SSP Cloud`, le même que depuis votre `VS Code`. Il lui faut donc des identifiants. Mais pas les vôtres :
+
+- **Vos identifiants `Onyxia` sont temporaires.** Ils expirent au bout de quelques jours, avec leur token de session : une application qui doit tourner en continu ne peut pas en dépendre.
+- **Ils donnent accès à tout votre bucket.** Si l'application était compromise, toutes vos données le seraient avec elle.
+
+La solution est un **compte de service** : une paire de clés **permanente**, créée pour un usage précis, avec des **droits limités** à ce dont l'application a besoin. Ici : lire et écrire sous `MEDAS-FinancialReporting/`, et rien d'autre. Si une clé fuite, on supprime le compte de service sans toucher au reste.
+
+::: {.callout-note}
+## Pourquoi ne pas déployer notre propre `MinIO` ?
+On pourrait déployer un `MinIO` dédié dans le namespace, avec ses identifiants administrateur. Mais l'état du produit vivrait alors dans un espace jetable : à chaque redémarrage du pod ou nettoyage du namespace, les données disparaîtraient. Et l'application utiliserait des identifiants administrateur, bien plus puissants que nécessaire. Le stockage de la plateforme, avec un compte de service, règle ces deux problèmes : les données survivent au déploiement, et l'application ne peut toucher qu'à son propre dossier.
+:::
+
+Les droits d'un compte de service se décrivent dans une **policy**, un document `JSON` au format des droits `S3`. La nôtre autorise le listing du bucket, et la lecture et l'écriture sous le seul préfixe du projet.
+
+::: {.callout-caution}
+## À vous de jouer
+- Dans votre dépôt `GitOps`, créez un dossier `s3/` et un fichier `s3/policy.json`, en remplaçant (deux fois) `<username>` par le nom de votre bucket, c'est-à-dire votre nom d'utilisateur `Onyxia` :
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": ["s3:ListBucket", "s3:GetBucketLocation"],
+      "Resource": ["arn:aws:s3:::<username>"]
+    },
+    {
+      "Effect": "Allow",
+      "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
+      "Resource": ["arn:aws:s3:::<username>/MEDAS-FinancialReporting/*"]
+    }
+  ]
+}
+```
+
+- Ajoutez-y le script `s3/create_service_account.py` ci-dessous
+:::
+
+<details>
+<summary>Voir le create_service_account.py</summary>
+
+```python
+"""Crée le compte de service S3 de l'application et vérifie ses droits.
+
+Le client `mc` n'est plus distribué par MinIO : on passe par le package
+Python `minio`, qui appelle la même API d'administration.
+
+Usage, depuis un service VS Code SSP Cloud récent (identifiants valides) :
+
+    export S3_BUCKET=<username>
+    export SA_SECRET_KEY=$(gpg --gen-random --armor 1 16)
+    uv run --no-project --with minio python s3/create_service_account.py
+"""
+
+import os
+from pathlib import Path
+
+from minio import Minio, MinioAdmin
+from minio.credentials import StaticProvider
+
+BUCKET = os.environ["S3_BUCKET"]
+SECRET_KEY = os.environ["SA_SECRET_KEY"]
+# Le nom d'un compte de service est unique sur toute la plateforme
+ACCESS_KEY = os.environ.get("SA_ACCESS_KEY", f"sa-medas-{BUCKET}")
+PREFIX = "MEDAS-FinancialReporting/"
+POLICY = Path(__file__).parent / "policy.json"
+
+if f"arn:aws:s3:::{BUCKET}" not in POLICY.read_text():
+    raise SystemExit(f"policy.json ne mentionne pas le bucket {BUCKET} : corrigez-le")
+
+endpoint = os.environ["AWS_S3_ENDPOINT"].removeprefix("https://")
+
+# 1. Création, avec les identifiants temporaires de l'utilisateur
+admin = MinioAdmin(
+    endpoint=endpoint,
+    credentials=StaticProvider(
+        os.environ["AWS_ACCESS_KEY_ID"],
+        os.environ["AWS_SECRET_ACCESS_KEY"],
+        os.environ.get("AWS_SESSION_TOKEN"),
+    ),
+)
+admin.add_service_account(
+    access_key=ACCESS_KEY,
+    secret_key=SECRET_KEY,
+    policy_file=POLICY,
+)
+print(f"Compte de service {ACCESS_KEY} créé")
+
+# 2. Vérification, avec le compte de service lui-même
+client = Minio(endpoint, access_key=ACCESS_KEY, secret_key=SECRET_KEY)
+objects = [o.object_name for o in client.list_objects(BUCKET, prefix=PREFIX)]
+print(f"Accès vérifié : {len(objects)} élément(s) sous {BUCKET}/{PREFIX}")
+for name in objects:
+    print(f"  {name}")
+```
+</details>
+
+Le script fait deux choses. Il crée d'abord le compte de service avec **vos** identifiants temporaires, ceux que `Onyxia` injecte dans votre `VS Code`. Puis il se reconnecte **avec le compte de service lui-même** et liste le dossier du projet : si cette étape passe, vous savez que les clés fonctionnent et que la policy est la bonne, avant même de déployer quoi que ce soit.
+
+::: {.callout-note}
+## Et `mc`, le client MinIO ?
+La documentation de `SSP Cloud` crée les comptes de service avec `mc admin accesskey create`. Mais `MinIO` ne distribue plus le binaire `mc` : le téléchargement renvoie une page d'erreur. Le package Python `minio` appelle la même API d'administration, sans rien installer d'autre.
+:::
+
+### Le secret Kubernetes
+
+Au risque de me répéter, nos credentials ne doivent jamais finir en clair dans un dépôt, même privé. On ne met donc pas les clés du compte de service dans nos manifests : on crée un **Secret Kubernetes** directement dans notre `namespace`, et nos manifests le référenceront sans jamais contenir sa valeur.
 
 ::: {.callout-note}
 ## Un service VS Code admin sur votre namespace
@@ -157,105 +263,55 @@ La création d'un `Secret Kubernetes` demande des droits d'administration sur le
 ::: {.callout-caution}
 ## À vous de jouer
 - Depuis le catalogue `Onyxia`, lancez un service **VS Code** avec le **rôle admin** sur votre namespace
-- Ouvrez son `Terminal` et créez le secret (pensez à bien garder votre mot de passe):
+- Clonez votre dépôt `GitOps` dans ce service et placez-vous à sa racine :
 
 ```bash
-kubectl create secret generic minio-credentials \
-  --from-literal=access-key=medas-admin \
-  --from-literal=secret-key=changez-moi-par-un-mot-de-passe-solide \
-  -n user-<username>
+git clone <votre_repo_gitops>
+cd medas-financial-reporting-deployment
+```
+
+- Créez le compte de service. La clé secrète est générée aléatoirement et ne sera **jamais** réaffichée par `MinIO` :
+
+```bash
+export S3_BUCKET=<username>
+export SA_SECRET_KEY=$(gpg --gen-random --armor 1 16)
+uv run --no-project --with minio python s3/create_service_account.py
+```
+
+- Dans le **même terminal**, créez le secret à partir de ces clés :
+
+```bash
+kubectl create secret generic s3-credentials \
+  --from-literal=access-key="sa-medas-$S3_BUCKET" \
+  --from-literal=secret-key="$SA_SECRET_KEY"
 ```
 
 - Vérifiez qu'il existe :
 
 ```bash
-kubectl get secret minio-credentials -n user-<username>
-```
-- Clonez votre dépôt `GitOps` dans ce service :
-
-```bash
-git clone <votre_repo_gitops>
+kubectl get secret s3-credentials
 ```
 
+- Rangez la clé secrète dans **Mes secrets** sur `Onyxia` (voir ci-dessous) : `echo "$SA_SECRET_KEY"` l'affiche une dernière fois
 :::
 
-::: {.callout-note}
-## Deux clés, et un mot de passe d'au moins 8 caractères
-Ce secret sert à la fois à `MinIO` (ses identifiants administrateur `MINIO_ROOT_USER` / `MINIO_ROOT_PASSWORD`) et à l'application (son `access-key` / `secret-key`). Comme nos credentials sont durables, pas de token de session : deux clés suffisent. Attention, `MinIO` refuse de démarrer si le mot de passe fait moins de 8 caractères.
+::: {.callout-tip}
+## Garder la clé dans Vault
+`Vault`[^vault] est le coffre-fort de `SSP Cloud`, derrière la page **Mes secrets**. Créez-y un secret `medas-reporting` avec deux variables : `MEDAS_SA_ACCESS_KEY=sa-medas-<username>` et `MEDAS_SA_SECRET_KEY=<votre clé>`. En sélectionnant ce secret dans l'onglet `Vault` au lancement d'un `VS Code`, les deux variables seront disponibles dans le terminal. Le jour où votre namespace est nettoyé, recréer le secret `Kubernetes` tient alors en une commande, sans rien recopier :
+
+```bash
+kubectl create secret generic s3-credentials \
+  --from-literal=access-key="$MEDAS_SA_ACCESS_KEY" \
+  --from-literal=secret-key="$MEDAS_SA_SECRET_KEY"
+```
 :::
 
 ::: {.callout-tip}
 ## Une limite à connaître
-Créer le secret à la main fonctionne très bien, mais notez qu'il ne vit pas dans votre dépôt `GitOps`. Quelqu'un qui clonerait votre dépôt de déploiement n'aurait donc pas ce secret : ce n'est pas du pur `GitOps`. C'est un compromis par souci technique sur ce que l'on a le droit de faire sur `Onyxia`. La gestion sécurisée et reproductible passerait par `Vault`[^vault] ou un opérateur dédié.
+Le secret `Kubernetes` est créé à la main : il ne vit pas dans votre dépôt `GitOps`. Quelqu'un qui clonerait votre dépôt de déploiement n'aurait donc pas ce secret, ce n'est pas du pur `GitOps`. `Vault` garde la clé, mais il ne l'injecte que dans les services lancés depuis le catalogue `Onyxia`, pas dans les pods que déploie `ArgoCD`. La version complètement automatisée passerait par un opérateur dédié, comme `External Secrets`, qui recopie un secret de `Vault` vers `Kubernetes`.
 :::
 
-[^vault]: `Vault` est un gestionnaire de secrets développé par HashiCorp. Il stocke de façon chiffrée et centralisée les informations sensibles (mots de passe, clés d'API, tokens) et contrôle finement qui peut y accéder. Sur SSP Cloud, c'est le coffre-fort derrière la page [Mes secrets](https://docs.sspcloud.fr/content/secrets.html). Nous ne pouvons pas l'utiliser dans le cadre de notre application car il est utilisé uniquement au lancement d'un formulaire de service, ce qui ne colle pas à la situation actuelle.
-
-### Le déploiement de MinIO
-
-On déploie ensuite `MinIO` et son service. Ce dernier expose un seul port : `9000` pour l'API S3 (celle que notre app utilise). Les identifiants administrateur de `MinIO` sont lus depuis le secret qu'on vient de créer.
-
-<details>
-<summary>Voir le minio.yaml</summary>
-
-```yaml
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: minio-medas-usid0f
-spec:
-  replicas: 1
-  selector:
-    matchLabels:
-      app: minio-medas-usid0f
-  template:
-    metadata:
-      labels:
-        app: minio-medas-usid0f
-    spec:
-      containers:
-        - name: minio
-          image: minio/minio:latest
-          args: ["server", "/data"]
-          env:
-            - name: MINIO_ROOT_USER
-              valueFrom:
-                secretKeyRef:
-                  name: minio-credentials
-                  key: access-key
-            - name: MINIO_ROOT_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: minio-credentials
-                  key: secret-key
-          ports:
-            - containerPort: 9000
-          volumeMounts:
-            - name: data
-              mountPath: /data
-      volumes:
-        - name: data
-          emptyDir: {}
----
-apiVersion: v1
-kind: Service
-metadata:
-  name: minio-medas-usid0f
-spec:
-  selector:
-    app: minio-medas-usid0f
-  ports:
-    - name: api
-      port: 9000
-      targetPort: 9000
-```
-
-</details>
-
-::: {.callout-caution}
-## Stockage éphémère
-Le volume est ici un `emptyDir`, un stockage temporaire lié au cycle de vie du pod. Si le pod `MinIO` redémarre, les données sont perdues. C'est suffisant pour notre démonstration, puisque le pipeline régénère les données à chaque exécution. Pour un usage réel, on utiliserait un `PersistentVolumeClaim`. (Enfin on aimerait surtout pouvoir se brancher à un stockage distant distribué et permanent à toutes nos applications, c'est très atypique d'attribuer un `MinIO` pour une seule application.)
-:::
+[^vault]: `Vault` est un gestionnaire de secrets développé par HashiCorp. Il stocke de façon chiffrée et centralisée les informations sensibles (mots de passe, clés d'API, tokens) et contrôle finement qui peut y accéder. Sur SSP Cloud, c'est le coffre-fort derrière la page [Mes secrets](https://docs.sspcloud.fr/content/secrets.html).
 
 ### deployment.yaml
 
@@ -286,22 +342,24 @@ spec:
             - containerPort: 8501
           env:
             - name: AWS_S3_ENDPOINT
-              value: "http://minio-medas-usid0f:9000"
+              value: "minio.lab.sspcloud.fr"
             - name: S3_BUCKET
-              value: "medas"
+              value: "<username>"
             - name: AWS_ACCESS_KEY_ID
               valueFrom:
                 secretKeyRef:
-                  name: minio-credentials
+                  name: s3-credentials
                   key: access-key
             - name: AWS_SECRET_ACCESS_KEY
               valueFrom:
                 secretKeyRef:
-                  name: minio-credentials
+                  name: s3-credentials
                   key: secret-key
 ```
 
 </details>
+
+Les variables d'environnement sont celles que lit `get_settings()` dans `config.py`. Les deux clés viennent du secret `s3-credentials`. Pas de `AWS_SESSION_TOKEN` ici : les clés d'un compte de service sont permanentes, et c'est justement pour ce cas que ce champ est optionnel dans `Settings`.
 
 ### service.yaml
 
@@ -380,29 +438,39 @@ spec:
     namespace: user-<username>     # votre namespace de la forme user-<username>
   syncPolicy:
     automated:
-      selfHeal: true
+      selfHeal: true    # remet le cluster dans l'état de Git en cas de modification manuelle
+      prune: true       # supprime du cluster ce qui a été supprimé de Git
 ```
 
 </details>
 
 Deux choses à adapter ici de votre côté : l'URL de votre dépôt `GitOps` en saisissant votre `username GitHub` et votre `namespace Kubernetes`.
 
-Le `selfHeal: true` est important : il indique à `ArgoCD` de corriger automatiquement toute dérive entre l'état du cluster et celui décrit dans `Git`. Si quelqu'un modifie le déploiement à la main sur le cluster, `ArgoCD` le ramènera à l'état déclaré dans le dépôt.
+Le bloc `automated` active la **synchronisation automatique** : dès qu'un commit arrive sur la branche `main` du dépôt `GitOps`, `ArgoCD` l'applique sans attendre de clic. Ses deux options complètent le principe `GitOps` :
+
+- `selfHeal: true` corrige automatiquement toute dérive entre l'état du cluster et celui décrit dans `Git`. Si quelqu'un modifie le déploiement à la main sur le cluster, `ArgoCD` le ramène à l'état déclaré dans le dépôt.
+- `prune: true` supprime du cluster une ressource dont on a supprimé le manifest dans `Git`. Sans lui, un fichier supprimé du dépôt laisserait sa ressource tourner indéfiniment.
 
 ::: {.callout-caution}
 ## À vous de jouer
 - Pushez le dépôt `GitOps` sur `GitHub`
 - Dans `ArgoCD`, cliquez sur **New App** puis **Edit as a YAML**
 - Collez le contenu de votre `application.yaml` et cliquez sur **Create**
+- Ou, plus simplement, depuis votre `VS Code` admin à la racine du dépôt `GitOps` : `kubectl apply -f application.yaml`
 - Observez dans l'interface le déploiement progressif des ressources sur le cluster
 - Vérifiez que votre application est accessible via l'URL définie dans `ingress.yaml`
+:::
+
+::: {.callout-warning}
+## Le formulaire crée une application en mode manuel
+Si vous remplissez les champs du formulaire **New App** au lieu de coller le `YAML`, l'application est créée **sans synchronisation automatique**, sauf à choisir *Automatic* dans *Sync Policy*. `ArgoCD` détectera alors vos commits, affichera `OutOfSync`, et attendra que vous cliquiez sur **Sync**. Pour éviter tout écart entre ce qui tourne et ce que décrit `Git`, créez toujours l'application à partir de votre `application.yaml`.
 :::
 
 Si tout va bien en accédant à l'URL renseignée dans l'`Ingress`, votre application devrait être accessible via votre navigateur préféré. Par contre, tout n'est pas totalement fonctionnel. (encore une fois ! ![](https://emj.discordl.org/1/1491806829536215240.webp){width=2%})
 
 ## Alimenter le stockage : lancer le pipeline
 
-Bon... il manque un truc là. On a déployé l'application, elle est accessible mais elle affiche une erreur : impossible de charger les données. Et c'est logique : notre `MinIO` est tout neuf et vide. Il faut lancer notre pipeline ! Même si tout est statique, il faut bien au moins l'exécuter une première fois pour produire les données et le reporting que l'application va exposer.
+Bon... il manque un truc là. On a déployé l'application, elle est accessible mais elle affiche une erreur : impossible de charger les données. Et c'est logique : rien n'a encore produit les données nettoyées ni le reporting dans votre bucket. Il faut lancer notre pipeline ! Même si tout est statique, il faut bien au moins l'exécuter une première fois pour produire les données et le reporting que l'application va exposer.
 
 Jusqu'ici nous avons seulement déployé la brique qui **lit** (`Streamlit`) mais rien n'a encore **écrit** dans le bucket.
 
@@ -422,6 +490,7 @@ metadata:
     argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
 spec:
   backoffLimit: 2
+  activeDeadlineSeconds: 600
   template:
     spec:
       restartPolicy: Never
@@ -431,24 +500,26 @@ spec:
           command: ["uv", "run", "reporting"]
           env:
             - name: AWS_S3_ENDPOINT
-              value: "http://minio-medas-usid0f:9000"
+              value: "minio.lab.sspcloud.fr"
             - name: S3_BUCKET
-              value: "medas"
+              value: "<username>"
             - name: AWS_ACCESS_KEY_ID
               valueFrom:
                 secretKeyRef:
-                  name: minio-credentials
+                  name: s3-credentials
                   key: access-key
             - name: AWS_SECRET_ACCESS_KEY
               valueFrom:
                 secretKeyRef:
-                  name: minio-credentials
+                  name: s3-credentials
                   key: secret-key
 ```
 
 </details>
 
 Les deux annotations changent la façon dont `ArgoCD` traite ce `Job`. Avec `PostSync`, il le lance **après** chaque synchronisation réussie, une fois l'application déployée. Avec `BeforeHookCreation`, il supprime l'ancien `Job` juste avant d'en créer un nouveau. Sans elles, le `Job` ne tournerait qu'une seule fois, et `ArgoCD` refuserait de le mettre à jour le jour où son image change : le contenu d'un `Job` ne peut plus être modifié après sa création. Nous en aurons besoin en fin de chapitre, au moment de livrer une nouvelle version.
+
+Ce fonctionnement a une conséquence : `ArgoCD` considère la synchronisation terminée seulement quand le `Job` a réussi ou échoué. Or un `Job` qui ne peut pas démarrer, par exemple parce que le secret `s3-credentials` n'existe pas, n'échoue jamais : il attend indéfiniment, et la synchronisation avec lui. `backoffLimit: 2` limite le nombre de nouvelles tentatives après un échec, et `activeDeadlineSeconds: 600` fixe une durée maximale : au bout de 10 minutes, le `Job` est marqué en échec et `ArgoCD` affiche l'erreur au lieu de rester bloqué. Le pipeline prend normalement moins d'une minute, la marge est large.
 
 ::: {.callout-caution}
 ## À vous de jouer
@@ -529,6 +600,7 @@ jobs:
         uses: docker/metadata-action@v5
         with:
           images: ${{ secrets.DOCKERHUB_USERNAME }}/medas-financial-reporting
+          # Seul un tag Git vX.Y.Z produit une image publiable : X.Y.Z et latest
           tags: |
             type=semver,pattern={{version}}
           flavor: |
@@ -540,6 +612,8 @@ jobs:
           context: .
           load: true
           tags: medas-financial-reporting:test
+          build-args: |
+            APP_VERSION=${{ steps.meta.outputs.version }}
 
       - name: 🚀 Démarrer le conteneur
         run: |
@@ -565,6 +639,7 @@ jobs:
         if: always()
         run: docker rm -f medas-app
 
+      # Publication : uniquement pour un tag de release, et seulement si le test a réussi
       - name: 🔐 Connexion à Docker Hub
         if: startsWith(github.ref, 'refs/tags/v')
         uses: docker/login-action@v3
@@ -580,6 +655,8 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            APP_VERSION=${{ steps.meta.outputs.version }}
 ```
 </details>
 
@@ -588,12 +665,50 @@ Trois éléments font le travail :
 - `type=semver,pattern={{version}}` transforme un tag Git `v0.0.1` en image `0.0.1`.
 - `flavor: latest=...` ne déplace `latest` que lors d'une release : `latest` désigne désormais toujours la dernière **version publiée**, jamais un commit en cours.
 - Les conditions `if: startsWith(github.ref, 'refs/tags/v')` réservent la connexion et la publication aux tags. Sur une branche, le job s'arrête après le test. Le second build ne refait rien : il réutilise le cache du premier.
+
+Les lignes `build-args` transmettent au build la version calculée par `metadata-action`. Nous allons nous en servir juste après.
 :::
 
 ::: {.callout-warning}
 ## Le piège du `v`
 Le tag **Git** s'appelle `v0.0.1`, mais l'**image** s'appelle `0.0.1`, sans le `v`. C'est le nom de l'image qu'il faut écrire dans les manifests : avec `:v0.0.1`, `Kubernetes` cherche une image qui n'existe pas et le pod reste en `ImagePullBackOff`.
 :::
+
+### Afficher la version déployée
+
+Au chapitre 8, la barre latérale affiche la version lue dans `pyproject.toml`. Le problème : rien n'oblige à la mettre à jour avant de taguer. On peut publier l'image `0.0.2` alors que le `pyproject.toml` dit encore `0.0.1`, et l'application affiche alors une version fausse. La seule version qui fait foi est celle de l'**image** : c'est elle que l'on transmet au conteneur.
+
+D'abord, le `Dockerfile` reçoit la version et l'expose en variable d'environnement, juste avant le `CMD`. Placées à la fin, ces lignes ne font pas reconstruire les couches des dépendances à chaque nouvelle version :
+
+```dockerfile
+# Version de l'image, transmise par la CI (vide en build local)
+ARG APP_VERSION=
+ENV APP_VERSION=${APP_VERSION}
+```
+
+Ensuite, dans `app.py`, on remplace le bloc `try` / `except` du chapitre 8 par une fonction qui lit d'abord cette variable, et garde la version du package en secours pour le développement local :
+
+```python
+import os
+from importlib.metadata import PackageNotFoundError, version
+
+
+def get_app_version() -> str:
+    """Version de l'image injectée par la CI, sinon celle du package."""
+    if image_version := os.environ.get("APP_VERSION"):
+        return image_version
+    try:
+        return version("medas_financial_reporting")
+    except PackageNotFoundError:
+        return "dev"
+
+
+APP_VERSION = get_app_version()
+```
+
+Une image publiée par le tag `v0.0.1` affichera `0.0.1`. En local, `uv run app` affiche toujours la version du `pyproject.toml`.
+
+### Livrer la version
 
 Ensuite, on crée une version. Modifiez un élément visible de l'application (par exemple le titre dans la sidebar `Streamlit`), commitez puis faites un tag :
 
@@ -624,4 +739,4 @@ Mettre à jour le tag à la main dans le dépôt GitOps fonctionne, mais on peut
 
 Après avoir commité et poussé, observez le statut de votre application dans `ArgoCD`. L'opérateur devrait identifier automatiquement le changement et mettre à jour le déploiement.
 
-Vérifiez enfin que votre application en ligne reflète bien la modification. Vous venez de boucler une chaîne complète : du code poussé jusqu'à une version précise déployée en production, sans aucune intervention manuelle sur le cluster.
+Vérifiez enfin que votre application en ligne reflète bien la modification, et que la barre latérale affiche `version 0.0.1`. Vous venez de boucler une chaîne complète : du code poussé jusqu'à une version précise déployée en production, sans aucune intervention manuelle sur le cluster.

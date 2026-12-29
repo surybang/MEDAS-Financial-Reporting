@@ -34,19 +34,21 @@ Ce qui restera, c'est le **pattern**. Le même fil rouge a guidé chacune de nos
 On a vu ce principe sous toutes ses formes : la responsabilité unique appliquée aux fonctions (`data.py` nettoie, `reporting.py` génère), aux packages (`financial_reporting` produit, `streamlit_app` expose), et même aux dépôts (applicatif contre GitOps). Ce n'est pas une coïncidence : c'est ce qui rend un système lisible, testable et maintenable dans le temps.
 :::
 
+Le même fil rouge vaut pour la mise en production : on ne déploie que des **versions** publiées, identifiées et testées. Un merge vérifie, un tag livre, et l'application affiche la version qui tourne.
+
 Ce pattern n'est pas réservé au reporting réglementaire. Un dashboard interactif, une API, un pipeline ETL ou la mise en production d'un modèle prédictif reposent tous sur le même socle : du code versionné, un environnement reproductible et une chaîne de déploiement automatisée. Vous l'avez maintenant entre les mains.
 
 ## Nos raccourcis
 
-Au fil de l'article, il y'a des vagues que je n'ai pas voulu prendre pour ne pas vous noyer.
+Au fil de l'article, il y a des vagues que je n'ai pas voulu prendre pour ne pas vous noyer.
 
 ::: {.callout-caution}
 ## Ce que nous n'avons pas fait (et qu'il faudrait faire en vrai)
 
 - **L'authentification.** Notre application est ouverte : quiconque a l'URL y accède. Un reporting financier réel exigerait une couche d'authentification et de gestion des droits.
 - **La gestion fine des erreurs.** Nos `try/except` sont volontairement simples. En production, on distinguerait les erreurs de permissions, de réseau et d'intégrité, avec des exceptions métier dédiées.
-- **Le stockage persistant.** Notre `MinIO` tourne sur un `emptyDir` éphémère. Un usage réel passerait par un `PersistentVolumeClaim` ou un stockage distant distribué et partagé.
-- **La gestion des secrets.** Notre secret est créé à la main, hors du dépôt GitOps. Ce n'est pas du pur GitOps : la version propre passerait par `Vault` ou un opérateur dédié.
+- **Le stockage.** Les données vivent dans votre bucket personnel. En entreprise, un data product aurait son propre bucket, avec une politique de rétention et de sauvegarde, et des droits gérés par l'équipe plutôt que par une personne.
+- **La gestion des secrets.** La clé du compte de service est rangée dans `Vault`, mais le secret `Kubernetes` est créé à la main, hors du dépôt GitOps. Ce n'est pas du pur GitOps : la version propre passerait par un opérateur comme `External Secrets`, qui recopie le secret de `Vault` vers le cluster.
 - **L'orchestration du pipeline.** Notre `Job` tourne une fois. Un vrai reporting se régénère à intervalle régulier, via un `CronJob`, `Argo Workflows` ou un orchestrateur comme `Airflow`.
 :::
 
