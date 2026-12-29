@@ -579,32 +579,34 @@ Voir le code
 <span id="cb8-24"><a href="#cb8-24" aria-hidden="true" tabindex="-1"></a>        wb.close()</span>
 <span id="cb8-25"><a href="#cb8-25" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb8-26"><a href="#cb8-26" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> test_unknown_formula_raises(<span class="va">self</span>, minimal_workbook):</span>
-<span id="cb8-27"><a href="#cb8-27" aria-hidden="true" tabindex="-1"></a>        <span class="co">"""Une formule inconnue dans INDICATORS lève une ValueError."""</span></span>
-<span id="cb8-28"><a href="#cb8-28" aria-hidden="true" tabindex="-1"></a>        <span class="im">from</span> medas_financial_reporting <span class="im">import</span> config</span>
-<span id="cb8-29"><a href="#cb8-29" aria-hidden="true" tabindex="-1"></a>        original <span class="op">=</span> config.INDICATORS.copy()</span>
-<span id="cb8-30"><a href="#cb8-30" aria-hidden="true" tabindex="-1"></a>        config.INDICATORS.append({<span class="st">"row"</span>: <span class="dv">99</span>, <span class="st">"formule"</span>: <span class="st">"UNKNOWN"</span>, <span class="st">"args"</span>: []})</span>
-<span id="cb8-31"><a href="#cb8-31" aria-hidden="true" tabindex="-1"></a>        <span class="cf">with</span> pytest.raises(<span class="pp">ValueError</span>, match<span class="op">=</span><span class="st">"Formule inconnue"</span>):</span>
-<span id="cb8-32"><a href="#cb8-32" aria-hidden="true" tabindex="-1"></a>            fill_indicators(input_path<span class="op">=</span>minimal_workbook, output_path<span class="op">=</span>minimal_workbook)</span>
-<span id="cb8-33"><a href="#cb8-33" aria-hidden="true" tabindex="-1"></a>        config.INDICATORS <span class="op">=</span> original</span>
-<span id="cb8-34"><a href="#cb8-34" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-35"><a href="#cb8-35" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> TestWriteDataToExcel:</span>
-<span id="cb8-36"><a href="#cb8-36" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-37"><a href="#cb8-37" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> test_data_inserted(<span class="va">self</span>, minimal_workbook, sample_df):</span>
-<span id="cb8-38"><a href="#cb8-38" aria-hidden="true" tabindex="-1"></a>        <span class="co">"""Vérifie que les données sont bien insérées dans la feuille DATA."""</span></span>
-<span id="cb8-39"><a href="#cb8-39" aria-hidden="true" tabindex="-1"></a>        <span class="im">import</span> shutil</span>
-<span id="cb8-40"><a href="#cb8-40" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-41"><a href="#cb8-41" aria-hidden="true" tabindex="-1"></a>        <span class="im">from</span> medas_financial_reporting.config <span class="im">import</span> LOCAL_TEMPLATE, LOCAL_TMP_DIR</span>
-<span id="cb8-42"><a href="#cb8-42" aria-hidden="true" tabindex="-1"></a>        LOCAL_TMP_DIR.mkdir(exist_ok<span class="op">=</span><span class="va">True</span>)</span>
-<span id="cb8-43"><a href="#cb8-43" aria-hidden="true" tabindex="-1"></a>        shutil.copy(minimal_workbook, LOCAL_TEMPLATE)</span>
-<span id="cb8-44"><a href="#cb8-44" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-45"><a href="#cb8-45" aria-hidden="true" tabindex="-1"></a>        write_data_to_excel(sample_df)</span>
-<span id="cb8-46"><a href="#cb8-46" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-47"><a href="#cb8-47" aria-hidden="true" tabindex="-1"></a>        wb <span class="op">=</span> load_workbook(LOCAL_TEMPLATE, data_only<span class="op">=</span><span class="va">False</span>)</span>
-<span id="cb8-48"><a href="#cb8-48" aria-hidden="true" tabindex="-1"></a>        ws <span class="op">=</span> wb[<span class="st">"DATA"</span>]</span>
-<span id="cb8-49"><a href="#cb8-49" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> ws.cell(row<span class="op">=</span><span class="dv">1</span>, column<span class="op">=</span><span class="dv">1</span>).value <span class="op">==</span> <span class="st">"type_client"</span></span>
-<span id="cb8-50"><a href="#cb8-50" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> ws.cell(row<span class="op">=</span><span class="dv">2</span>, column<span class="op">=</span><span class="dv">1</span>).value <span class="op">==</span> <span class="st">"PP"</span></span>
-<span id="cb8-51"><a href="#cb8-51" aria-hidden="true" tabindex="-1"></a>        wb.close()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb8-27"><a href="#cb8-27" aria-hidden="true" tabindex="-1"></a>        <span class="co">"""Une formule inconnue lève une ValueError."""</span></span>
+<span id="cb8-28"><a href="#cb8-28" aria-hidden="true" tabindex="-1"></a>        bad_indicators <span class="op">=</span> [{<span class="st">"row"</span>: <span class="dv">99</span>, <span class="st">"formule"</span>: <span class="st">"UNKNOWN"</span>, <span class="st">"args"</span>: []}]</span>
+<span id="cb8-29"><a href="#cb8-29" aria-hidden="true" tabindex="-1"></a>        <span class="cf">with</span> pytest.raises(<span class="pp">ValueError</span>, match<span class="op">=</span><span class="st">"Formule inconnue"</span>):</span>
+<span id="cb8-30"><a href="#cb8-30" aria-hidden="true" tabindex="-1"></a>            fill_indicators(</span>
+<span id="cb8-31"><a href="#cb8-31" aria-hidden="true" tabindex="-1"></a>                input_path<span class="op">=</span>minimal_workbook,</span>
+<span id="cb8-32"><a href="#cb8-32" aria-hidden="true" tabindex="-1"></a>                output_path<span class="op">=</span>minimal_workbook,</span>
+<span id="cb8-33"><a href="#cb8-33" aria-hidden="true" tabindex="-1"></a>                indicators<span class="op">=</span>bad_indicators,</span>
+<span id="cb8-34"><a href="#cb8-34" aria-hidden="true" tabindex="-1"></a>            )</span>
+<span id="cb8-35"><a href="#cb8-35" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-36"><a href="#cb8-36" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> TestWriteDataToExcel:</span>
+<span id="cb8-37"><a href="#cb8-37" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-38"><a href="#cb8-38" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> test_data_inserted(<span class="va">self</span>, minimal_workbook, sample_df):</span>
+<span id="cb8-39"><a href="#cb8-39" aria-hidden="true" tabindex="-1"></a>        <span class="co">"""Vérifie que les données sont bien insérées dans la feuille DATA."""</span></span>
+<span id="cb8-40"><a href="#cb8-40" aria-hidden="true" tabindex="-1"></a>        <span class="im">import</span> shutil</span>
+<span id="cb8-41"><a href="#cb8-41" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-42"><a href="#cb8-42" aria-hidden="true" tabindex="-1"></a>        <span class="im">from</span> medas_financial_reporting.config <span class="im">import</span> LOCAL_TEMPLATE, LOCAL_TMP_DIR</span>
+<span id="cb8-43"><a href="#cb8-43" aria-hidden="true" tabindex="-1"></a>        LOCAL_TMP_DIR.mkdir(exist_ok<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb8-44"><a href="#cb8-44" aria-hidden="true" tabindex="-1"></a>        shutil.copy(minimal_workbook, LOCAL_TEMPLATE)</span>
+<span id="cb8-45"><a href="#cb8-45" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-46"><a href="#cb8-46" aria-hidden="true" tabindex="-1"></a>        write_data_to_excel(sample_df)</span>
+<span id="cb8-47"><a href="#cb8-47" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-48"><a href="#cb8-48" aria-hidden="true" tabindex="-1"></a>        wb <span class="op">=</span> load_workbook(LOCAL_TEMPLATE, data_only<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb8-49"><a href="#cb8-49" aria-hidden="true" tabindex="-1"></a>        ws <span class="op">=</span> wb[<span class="st">"DATA"</span>]</span>
+<span id="cb8-50"><a href="#cb8-50" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> ws.cell(row<span class="op">=</span><span class="dv">1</span>, column<span class="op">=</span><span class="dv">1</span>).value <span class="op">==</span> <span class="st">"type_client"</span></span>
+<span id="cb8-51"><a href="#cb8-51" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> ws.cell(row<span class="op">=</span><span class="dv">2</span>, column<span class="op">=</span><span class="dv">1</span>).value <span class="op">==</span> <span class="st">"PP"</span></span>
+<span id="cb8-52"><a href="#cb8-52" aria-hidden="true" tabindex="-1"></a>        wb.close()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
+<p>Remarquez <code>test_unknown_formula_raises</code> : plutôt que d’ajouter un indicateur invalide à la liste <code>INDICATORS</code> de <code>config.py</code>, on passe une liste dédiée au paramètre <code>indicators</code>. Modifier une variable globale dans un test est une source classique de bugs : si le test échoue avant de la restaurer, ou si la fonction a gardé une référence vers l’ancienne liste, les tests suivants héritent de l’indicateur invalide et échouent à leur tour, selon leur ordre d’exécution.</p>
 <p>Le twist par rapport au module précédent : on regroupe ici les tests dans des <strong>classes</strong>. La classe <code>TestFillIndicators</code> rassemble tous les tests de <code>fill_indicators</code>, et <code>TestWriteDataToExcel</code> ceux de <code>write_data_to_excel</code>. Ce n’est pas obligatoire mais c’est une convention <code>pytest</code> pratique : elle facilite la lecture et permet de vérifier d’un coup d’œil qu’aucun comportement n’a été oublié pour une fonction donnée.</p>
 </section>
 </section>
@@ -723,7 +725,7 @@ Solution
 <span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pytest</span>
 <span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> openpyxl <span class="im">import</span> load_workbook</span>
 <span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> medas_financial_reporting.config <span class="im">import</span> LOCAL_OUTPUT, S3_BUCKET, S3_OUTPUT_KEY</span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> medas_financial_reporting.config <span class="im">import</span> LOCAL_OUTPUT, S3_OUTPUT_KEY, get_settings</span>
 <span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> medas_financial_reporting.financial_reporting.main <span class="im">import</span> main</span>
 <span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> medas_financial_reporting.storage <span class="im">import</span> get_fs</span>
 <span id="cb14-9"><a href="#cb14-9" aria-hidden="true" tabindex="-1"></a></span>
@@ -741,7 +743,7 @@ Solution
 <span id="cb14-21"><a href="#cb14-21" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_reporting_uploaded_to_minio():</span>
 <span id="cb14-22"><a href="#cb14-22" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Vérifie que le reporting est bien présent sur MinIO."""</span></span>
 <span id="cb14-23"><a href="#cb14-23" aria-hidden="true" tabindex="-1"></a>    fs <span class="op">=</span> get_fs()</span>
-<span id="cb14-24"><a href="#cb14-24" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> fs.exists(<span class="ss">f"</span><span class="sc">{</span>S3_BUCKET<span class="sc">}</span><span class="ss">/</span><span class="sc">{</span>S3_OUTPUT_KEY<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb14-24"><a href="#cb14-24" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> fs.exists(<span class="ss">f"</span><span class="sc">{</span>get_settings()<span class="sc">.</span>s3_bucket<span class="sc">}</span><span class="ss">/</span><span class="sc">{</span>S3_OUTPUT_KEY<span class="sc">}</span><span class="ss">"</span>)</span>
 <span id="cb14-25"><a href="#cb14-25" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb14-26"><a href="#cb14-26" aria-hidden="true" tabindex="-1"></a><span class="at">@pytest.mark.e2e</span></span>
 <span id="cb14-27"><a href="#cb14-27" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_reporting_contains_expected_sheets():</span>

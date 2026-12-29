@@ -537,6 +537,9 @@ __pycache__/
 .ruff_cache/
 .coverage
 
+# Configuration locale
+.env
+
 # Notebooks
 notebooks/
 
@@ -616,11 +619,11 @@ Voir le code
 <span id="cb4-22"><a href="#cb4-22" aria-hidden="true" tabindex="-1"></a><span class="at">          </span><span class="fu">username</span><span class="kw">:</span><span class="at"> ${{ secrets.DOCKERHUB_USERNAME }}</span></span>
 <span id="cb4-23"><a href="#cb4-23" aria-hidden="true" tabindex="-1"></a><span class="at">          </span><span class="fu">password</span><span class="kw">:</span><span class="at"> ${{ secrets.DOCKERHUB_TOKEN }}</span></span>
 <span id="cb4-24"><a href="#cb4-24" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-25"><a href="#cb4-25" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> </span><span class="fu">name</span><span class="kw">:</span><span class="at"> 🏗️ Build et push de l'image</span></span>
+<span id="cb4-25"><a href="#cb4-25" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> </span><span class="fu">name</span><span class="kw">:</span><span class="at"> 🏗️ Build de l'image</span></span>
 <span id="cb4-26"><a href="#cb4-26" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">uses</span><span class="kw">:</span><span class="at"> docker/build-push-action@v6</span></span>
 <span id="cb4-27"><a href="#cb4-27" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">with</span><span class="kw">:</span></span>
 <span id="cb4-28"><a href="#cb4-28" aria-hidden="true" tabindex="-1"></a><span class="at">          </span><span class="fu">context</span><span class="kw">:</span><span class="at"> .</span></span>
-<span id="cb4-29"><a href="#cb4-29" aria-hidden="true" tabindex="-1"></a><span class="at">          </span><span class="fu">push</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span></span>
+<span id="cb4-29"><a href="#cb4-29" aria-hidden="true" tabindex="-1"></a><span class="at">          </span><span class="fu">load</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span></span>
 <span id="cb4-30"><a href="#cb4-30" aria-hidden="true" tabindex="-1"></a><span class="at">          </span><span class="fu">tags</span><span class="kw">:</span><span class="at"> ${{ secrets.DOCKERHUB_USERNAME }}/medas-financial-reporting:latest</span></span>
 <span id="cb4-31"><a href="#cb4-31" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb4-32"><a href="#cb4-32" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> </span><span class="fu">name</span><span class="kw">:</span><span class="at"> 🚀 Démarrer le conteneur</span></span>
@@ -645,17 +648,34 @@ Voir le code
 <span id="cb4-51"><a href="#cb4-51" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb4-52"><a href="#cb4-52" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> </span><span class="fu">name</span><span class="kw">:</span><span class="at"> 🧹 Nettoyage</span></span>
 <span id="cb4-53"><a href="#cb4-53" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">if</span><span class="kw">:</span><span class="at"> always()</span></span>
-<span id="cb4-54"><a href="#cb4-54" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">run</span><span class="kw">:</span><span class="at"> docker rm -f medas-app</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb4-54"><a href="#cb4-54" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">run</span><span class="kw">:</span><span class="at"> docker rm -f medas-app</span></span>
+<span id="cb4-55"><a href="#cb4-55" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-56"><a href="#cb4-56" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> </span><span class="fu">name</span><span class="kw">:</span><span class="at"> 📤 Publier l'image</span></span>
+<span id="cb4-57"><a href="#cb4-57" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">run</span><span class="kw">:</span><span class="at"> docker push ${{ secrets.DOCKERHUB_USERNAME }}/medas-financial-reporting:latest</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <p>Déroulons ce que fait ce workflow.</p>
 <p>Le bloc <code>on</code> définit les déclencheurs : la <code>CI</code> se lance sur les branches <code>feat-docker</code>, <code>development</code> et <code>main</code>, ainsi que manuellement via <code>workflow_dispatch</code>. Pendant nos itérations, c’est surtout <code>feat-docker</code> qui nous intéresse.</p>
 <p>Le job <code>build-and-verify</code> enchaîne ensuite plusieurs étapes. On commence par <strong>cloner le dépôt</strong>, puis on se <strong>connecte à <code>DockerHub</code></strong> grâce à nos deux secrets <code>DOCKERHUB_USERNAME</code> et <code>DOCKERHUB_TOKEN</code>.</p>
-<p>Vient ensuite le cœur du pipeline : le <strong>build et le push de l’image</strong>. L’action <code>docker/build-push-action</code> construit l’image à partir de notre <code>Dockerfile</code> et la publie directement sur <code>DockerHub</code> sous le tag <code>latest</code>.</p>
+<p>Vient ensuite le cœur du pipeline : le <strong>build de l’image</strong>. L’action <code>docker/build-push-action</code> construit l’image à partir de notre <code>Dockerfile</code>. Avec <code>load: true</code>, l’image reste sur la machine de la <code>CI</code> : elle n’est pas encore publiée.</p>
 <p>Les deux étapes suivantes constituent notre <strong>smoke test</strong>, c’est-à-dire la vérification minimale que nous avions annoncée. On <strong>démarre le conteneur</strong> en exposant le port <code>8501</code>, puis on <strong>attend que le site réponde</strong> : on interroge en boucle l’endpoint de santé de Streamlit (<code>/_stcore/health</code>), jusqu’à 30 fois avec deux secondes de pause. Dès qu’il renvoie une réponse, c’est gagné. Si après une minute il n’a toujours rien renvoyé, on affiche les logs du conteneur pour diagnostiquer et on fait échouer le job.</p>
 <div style="text-align: center;">
 <p><img src="../images/hello-there.gif" class="img-fluid" style="width:40.0%"></p>
 </div>
-<p>Enfin, l’étape de <strong>nettoyage</strong> supprime le conteneur. Le <code>if: always()</code> garantit qu’elle s’exécute même si une étape précédente a échoué, pour ne pas laisser de conteneur fantôme derrière nous.</p>
+<p>L’étape de <strong>nettoyage</strong> supprime ensuite le conteneur. Le <code>if: always()</code> garantit qu’elle s’exécute même si une étape précédente a échoué, pour ne pas laisser de conteneur fantôme derrière nous.</p>
+<p>Enfin, on <strong>publie l’image</strong> sur <code>DockerHub</code> sous le tag <code>latest</code>. L’ordre compte : on construit, on teste, et on ne publie que si le test a réussi. Si le site ne répond pas, le job s’arrête avant le <code>docker push</code> et aucune image cassée n’arrive sur <code>DockerHub</code>.</p>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span><code>latest</code>, une étape provisoire
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Publier sur <code>latest</code> à chaque push nous permet de voir la chaîne fonctionner de bout en bout. Mais <code>latest</code> change à chaque commit : impossible de savoir exactement quelle version tourne, ni de revenir à la précédente. Au chapitre suivant, une fois le déploiement en place, nous ne publierons plus que des <strong>versions</strong> identifiées par un tag.</p>
+</div>
+</div>
 <p>Pour déclencher ce workflow, il suffit de commit et push votre code. Rendez-vous ensuite dans l’onglet <strong>Actions</strong> de votre repo : si vous obtenez le même affichage que moi, félicitations, vous venez de décrocher une nouvelle étoile à votre tableau de chasse.</p>
 <div style="text-align: center;">
 <p><img src="../images/image-19.png" class="img-fluid"></p>
