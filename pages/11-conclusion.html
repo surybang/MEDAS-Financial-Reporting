@@ -294,11 +294,12 @@ ul.task-list li input[type="checkbox"] {
 <p>On a vu ce principe sous toutes ses formes : la responsabilité unique appliquée aux fonctions (<code>data.py</code> nettoie, <code>reporting.py</code> génère), aux packages (<code>financial_reporting</code> produit, <code>streamlit_app</code> expose), et même aux dépôts (applicatif contre GitOps). Ce n’est pas une coïncidence : c’est ce qui rend un système lisible, testable et maintenable dans le temps.</p>
 </div>
 </div>
+<p>Le même fil rouge vaut pour la mise en production : on ne déploie que des <strong>versions</strong> publiées, identifiées et testées. Un merge vérifie, un tag livre, et l’application affiche la version qui tourne.</p>
 <p>Ce pattern n’est pas réservé au reporting réglementaire. Un dashboard interactif, une API, un pipeline ETL ou la mise en production d’un modèle prédictif reposent tous sur le même socle : du code versionné, un environnement reproductible et une chaîne de déploiement automatisée. Vous l’avez maintenant entre les mains.</p>
 </section>
 <section id="nos-raccourcis" class="level2">
 <h2 class="anchored" data-anchor-id="nos-raccourcis">Nos raccourcis</h2>
-<p>Au fil de l’article, il y’a des vagues que je n’ai pas voulu prendre pour ne pas vous noyer.</p>
+<p>Au fil de l’article, il y a des vagues que je n’ai pas voulu prendre pour ne pas vous noyer.</p>
 <div class="callout callout-style-default callout-caution callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -312,8 +313,8 @@ ul.task-list li input[type="checkbox"] {
 <ul>
 <li><strong>L’authentification.</strong> Notre application est ouverte : quiconque a l’URL y accède. Un reporting financier réel exigerait une couche d’authentification et de gestion des droits.</li>
 <li><strong>La gestion fine des erreurs.</strong> Nos <code>try/except</code> sont volontairement simples. En production, on distinguerait les erreurs de permissions, de réseau et d’intégrité, avec des exceptions métier dédiées.</li>
-<li><strong>Le stockage persistant.</strong> Notre <code>MinIO</code> tourne sur un <code>emptyDir</code> éphémère. Un usage réel passerait par un <code>PersistentVolumeClaim</code> ou un stockage distant distribué et partagé.</li>
-<li><strong>La gestion des secrets.</strong> Notre secret est créé à la main, hors du dépôt GitOps. Ce n’est pas du pur GitOps : la version propre passerait par <code>Vault</code> ou un opérateur dédié.</li>
+<li><strong>Le stockage.</strong> Les données vivent dans votre bucket personnel. En entreprise, un data product aurait son propre bucket, avec une politique de rétention et de sauvegarde, et des droits gérés par l’équipe plutôt que par une personne.</li>
+<li><strong>La gestion des secrets.</strong> La clé du compte de service est rangée dans <code>Vault</code>, mais le secret <code>Kubernetes</code> est créé à la main, hors du dépôt GitOps. Ce n’est pas du pur GitOps : la version propre passerait par un opérateur comme <code>External Secrets</code>, qui recopie le secret de <code>Vault</code> vers le cluster.</li>
 <li><strong>L’orchestration du pipeline.</strong> Notre <code>Job</code> tourne une fois. Un vrai reporting se régénère à intervalle régulier, via un <code>CronJob</code>, <code>Argo Workflows</code> ou un orchestrateur comme <code>Airflow</code>.</li>
 </ul>
 </div>

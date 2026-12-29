@@ -539,7 +539,7 @@ Afficher le code
 <span id="cb5-28"><a href="#cb5-28" aria-hidden="true" tabindex="-1"></a>TEMPLATE_URL <span class="op">=</span> <span class="st">"https://minio.lab.sspcloud.fr/fabienhos/MEDAS-FinancialReporting/template/template_reporting.xlsx"</span>  <span class="co"># noqa: E501</span></span>
 <span id="cb5-29"><a href="#cb5-29" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb5-30"><a href="#cb5-30" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-31"><a href="#cb5-31" aria-hidden="true" tabindex="-1"></a><span class="co"># Identifiants MinIO : lus dans l'environnement</span></span>
+<span id="cb5-31"><a href="#cb5-31" aria-hidden="true" tabindex="-1"></a><span class="co"># Identifiants MinIO : lus dans l'environnement, validés au premier appel</span></span>
 <span id="cb5-32"><a href="#cb5-32" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> Settings(BaseSettings):</span>
 <span id="cb5-33"><a href="#cb5-33" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Variables d'environnement nécessaires pour accéder au stockage S3.</span></span>
 <span id="cb5-34"><a href="#cb5-34" aria-hidden="true" tabindex="-1"></a></span>
@@ -1314,10 +1314,10 @@ Afficher le code
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb17"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> medas_financial_reporting.financial_reporting.data <span class="im">import</span> get_data, clean_data</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>Bonne nouvelle, sachez que l’on peut gagner un niveau en déclarant une API publique dans <code>__init__.py</code>. Ce fichier, jusqu’ici vide, va servir à exposer explicitement ce que le sous-package rend accessible de l’extérieur, voyez ça comme une étagère sur laquelle vous pouvez déposer les fonctions utilisables par d’autres modules.</p>
 <p>Dans <code>src/medas_financial_reporting/financial_reporting/__init__.py</code> :</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb18"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> medas_financial_reporting.financial_reporting.data <span class="im">import</span> get_data, clean_data</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb18"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> medas_financial_reporting.financial_reporting.data <span class="im">import</span> clean_data, get_data</span>
 <span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> medas_financial_reporting.financial_reporting.reporting <span class="im">import</span> (</span>
-<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>    write_data_to_excel,</span>
-<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a>    fill_indicators,</span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>    fill_indicators,</span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a>    write_data_to_excel,</span>
 <span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a>)</span>
 <span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb18-7"><a href="#cb18-7" aria-hidden="true" tabindex="-1"></a><span class="va">__all__</span> <span class="op">=</span> [<span class="st">"get_data"</span>, <span class="st">"clean_data"</span>, <span class="st">"write_data_to_excel"</span>, <span class="st">"fill_indicators"</span>]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
