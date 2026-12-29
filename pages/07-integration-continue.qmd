@@ -174,7 +174,7 @@ repos:
 ```
 </details>
 
-Choisissez pour `rev` la même version de `ruff` que celle de votre `pyproject.toml` (ici `0.15.16`). Deux versions différentes de `ruff` peuvent formater le code différemment : le hook reformaterait vos fichiers d'une façon que la `CI` refuserait ensuite.
+Choisissez pour `rev` la version de `ruff` installée dans votre projet : `uv run ruff --version` vous la donne (ici `0.15.16`), précédée d'un `v`. Deux versions différentes de `ruff` peuvent formater le code différemment : le hook reformaterait vos fichiers d'une façon que la `CI` refuserait ensuite.
 
 Testez en lançant manuellement les `hooks` sur tout le projet :
 
@@ -182,7 +182,7 @@ Testez en lançant manuellement les `hooks` sur tout le projet :
 prek run --all-files
 ```
 
-`prek` a lancé les commandes `ruff` pour vous. En revanche, plusieurs lignes ne peuvent pas être résolues automatiquement, notamment les erreurs `E501` qui signalent une ligne trop longue.
+`prek` a lancé les commandes `ruff` pour vous. La plupart des erreurs sont corrigées automatiquement : tri des imports, lignes vides, mise en forme. Mais certaines ne peuvent pas l'être, notamment les erreurs `E501` qui signalent une ligne trop longue : `ruff` ne sait pas couper une chaîne de caractères à votre place.
 
 ::: {style="text-align: center;"}
 ![](../images/image-15.png)

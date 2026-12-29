@@ -54,7 +54,7 @@ Structurez votre dossier de tests en ligne de commande en respectant l'approche 
 <summary>Solution</summary>
 
 ```bash
-mkdir tests
+mkdir -p tests  # -p : ne fait rien si le dossier existe déjà
 touch tests/__init__.py
 touch tests/test_data.py 
 touch tests/test_reporting.py
@@ -315,7 +315,9 @@ Toutefois, l'inverse est tout aussi vrai : un coverage très faible avec un *"pa
 
 Pour en revenir à notre rapport, voir `main.py` à 0% peut sembler gênant. Mais si on repense à notre architecture, c'est normal : `main.py` est un module d'orchestration. Il ne fait qu'appeler des fonctions déjà testées individuellement. On ne va ni les retester, ni vérifier qu'on les a appelées dans le bon ordre.
 
-La solution est simple : on l'exclut du rapport. Dans `pyproject.toml` :
+C'est aussi le cas de `storage.py` : chacune de ses fonctions ne fait qu'appeler `MinIO`. Le tester unitairement reviendrait à tester `s3fs` ; il est couvert par les tests d'intégration et end-to-end, qui parlent au vrai stockage.
+
+La solution est simple : on exclut ces deux modules du rapport. Dans `pyproject.toml` :
 
 ```toml
 [tool.coverage.run]
@@ -398,7 +400,7 @@ uv run pytest
 ## Pour aller plus loin : les tests end-to-end (E2E)
 Les tests E2E (*end-to-end*) vont encore plus loin que les tests d'intégration : ils valident la chaîne complète, du déclenchement du pipeline jusqu'au résultat final. Là où un test d'intégration vérifie qu'un composant communique avec un autre, un test E2E lance tout `main()` et contrôle que le reporting est bien généré localement, uploadé sur `MinIO` et correctement rempli.
 
-On utilise ici une fixture de portée *session* avec `autouse=True` pour ne lancer le pipeline qu'une seule fois, puis chaque test inspecte le résultat.
+Ces tests vont dans un fichier à part, `tests/test_e2e.py`. On utilise une fixture de portée *session* avec `autouse=True` pour ne lancer le pipeline qu'une seule fois, puis chaque test inspecte le résultat.
 
 <details>
 <summary>Solution</summary>
@@ -448,7 +450,7 @@ def test_indicators_are_filled():
 ```
 </details>
 
-Sans oublier d'ajouter le marqueur `e2e` dans `pyproject.toml` :
+Sans oublier d'ajouter le marqueur `e2e` à la section `[tool.pytest.ini_options]` existante de votre `pyproject.toml` (une section ne se déclare qu'une fois) :
 
 ```toml
 [tool.pytest.ini_options]

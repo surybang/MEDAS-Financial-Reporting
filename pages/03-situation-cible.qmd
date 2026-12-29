@@ -39,7 +39,7 @@ Dans ce dernier, faites un nouveau dossier avec la structure suivante pour facil
 ```markdown
 MEDAS-FinancialReporting/
 ├── template/
-│   └── template_a_remplir.xlsx # Le template à remplir
+│   └── template_reporting.xlsx # Le template à remplir
 ├── data/
 │   ├── raw/
 │   │   └── financial_data.parquet # Vos données brutes ici

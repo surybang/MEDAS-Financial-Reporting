@@ -26,6 +26,9 @@ RUN useradd --create-home --uid 1000 appuser \
 # On bascule sur cet utilisateur : tout ce qui suit tourne sans privilèges admin
 USER appuser
 
+# Au démarrage, uv run utilise l'environnement installé au build, sans le resynchroniser
+ENV UV_NO_SYNC=1
+
 # Port exposé par Streamlit
 EXPOSE 8501
 
