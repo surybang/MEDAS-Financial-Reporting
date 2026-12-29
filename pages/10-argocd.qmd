@@ -417,6 +417,9 @@ apiVersion: batch/v1
 kind: Job
 metadata:
   name: medas-reporting-pipeline
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
 spec:
   backoffLimit: 2
   template:
@@ -444,6 +447,8 @@ spec:
 ```
 
 </details>
+
+Les deux annotations changent la façon dont `ArgoCD` traite ce `Job`. Avec `PostSync`, il le lance **après** chaque synchronisation réussie, une fois l'application déployée. Avec `BeforeHookCreation`, il supprime l'ancien `Job` juste avant d'en créer un nouveau. Sans elles, le `Job` ne tournerait qu'une seule fois, et `ArgoCD` refuserait de le mettre à jour le jour où son image change : le contenu d'un `Job` ne peut plus être modifié après sa création. Nous en aurons besoin en fin de chapitre, au moment de livrer une nouvelle version.
 
 ::: {.callout-caution}
 ## À vous de jouer
@@ -479,49 +484,96 @@ Il manque un élément pour relier proprement les deux, qui sert aussi de garde-
 
 ## Versionner proprement la mise en production
 
-Jusqu'ici nous avons utilisé le tag `latest`. C'est pratique en développement, mais dangereux en production : `latest` est mouvant, on ne sait jamais exactement ce qui tourne. En production, on veut des versions identifiables. On va donc utiliser les **tags Git** qui se propageront au nommage de l'image `Docker`.
+Jusqu'ici nous avons utilisé le tag `latest`. C'était pratique pour voir la chaîne fonctionner, mais dangereux en production : `latest` est mouvant, on ne sait jamais exactement ce qui tourne. En production, on veut des versions identifiables. On va donc utiliser les **tags Git**, qui se propageront au nommage de l'image `Docker`.
 
 ::: {.callout-note}
 ## Pourquoi `latest` pose problème
-Avec `latest`, deux déploiements à deux moments différents peuvent tirer des images différentes sans que rien ne le signale. Impossible de dire "la version X est en prod" ni de revenir précisément à une version antérieure. Un tag explicite comme `v0.0.1` rend chaque déploiement traçable et réversible.
+Avec `latest`, deux déploiements à deux moments différents peuvent tirer des images différentes sans que rien ne le signale. Impossible de dire "la version X est en prod" ni de revenir précisément à une version antérieure. Une version explicite comme `0.0.1` rend chaque déploiement traçable et réversible.
 :::
 
-D'abord, il faut que la `CI` propage le `tag Git` vers le tag de l'image.
+La règle que nous allons mettre en place est simple : **chaque push construit et teste l'image, mais seule une version est publiée.** Un merge sur `main` vérifie que tout fonctionne ; c'est la création d'un tag Git qui décide de livrer.
 
 ::: {.callout-caution}
 ## À vous de jouer
-À partir de la [documentation de `docker/metadata-action`](https://github.com/docker/metadata-action), modifiez votre workflow `Docker` pour que, lorsqu'un `tag Git` est poussé, l'image soit publiée avec ce même `tag`.
+À partir de la [documentation de `docker/metadata-action`](https://github.com/docker/metadata-action), modifiez votre workflow `Docker` pour que :
+
+- chaque push sur `development` ou `main` construise et teste l'image, **sans la publier** ;
+- un tag Git `vX.Y.Z` publie l'image sous le tag `X.Y.Z`, et déplace `latest` vers cette dernière version.
 
 <details>
 <summary>Voir la solution</summary>
 
-D'abord, on déclenche le workflow sur les tags Git en plus des branches :
-
 ```yaml
+name: Docker
+
 on:
   push:
     branches:
-      - feat-docker
       - development
       - main
     tags:
       - "v*"
+  pull_request:
   workflow_dispatch:
-```
 
-Ensuite, on ajoute une étape `docker/metadata-action` qui génère les tags d'image et on la branche sur `build-push-action` via son `id` :
+jobs:
+  build-and-verify:
+    runs-on: ubuntu-latest
 
-```yaml
+    steps:
+      - name: 📦 Cloner le dépôt
+        uses: actions/checkout@v4
+
       - name: 🏷️ Générer les tags de l'image
         id: meta
         uses: docker/metadata-action@v5
         with:
-          images: <username_docker>/medas-financial-reporting
+          images: ${{ secrets.DOCKERHUB_USERNAME }}/medas-financial-reporting
           tags: |
-            type=ref,event=branch
             type=semver,pattern={{version}}
+          flavor: |
+            latest=${{ startsWith(github.ref, 'refs/tags/v') }}
 
-      - name: 🏗️ Build et push de l'image
+      - name: 🏗️ Build de l'image (sans publication)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: medas-financial-reporting:test
+
+      - name: 🚀 Démarrer le conteneur
+        run: |
+          docker run -d --name medas-app \
+            -p 8501:8501 \
+            medas-financial-reporting:test
+
+      - name: ⏳ Attendre que le site réponde
+        run: |
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:8501/_stcore/health; then
+              echo "Hello there !"
+              exit 0
+            fi
+            echo "Tentative $i : le site ne répond pas encore..."
+            sleep 2
+          done
+          echo "Tout est chaos"
+          docker logs medas-app
+          exit 1
+
+      - name: 🧹 Nettoyage
+        if: always()
+        run: docker rm -f medas-app
+
+      - name: 🔐 Connexion à Docker Hub
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: 📤 Publier l'image
+        if: startsWith(github.ref, 'refs/tags/v')
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -531,7 +583,16 @@ Ensuite, on ajoute une étape `docker/metadata-action` qui génère les tags d'i
 ```
 </details>
 
-La ligne `type=semver,pattern={{version}}` est la clé : quand vous poussez un tag Git `v0.0.1`, elle produit une image taguée `0.0.1`. La ligne `type=ref,event=branch` conserve au passage un tag nommé d'après la branche pour vos pushs classiques.
+Trois éléments font le travail :
+
+- `type=semver,pattern={{version}}` transforme un tag Git `v0.0.1` en image `0.0.1`.
+- `flavor: latest=...` ne déplace `latest` que lors d'une release : `latest` désigne désormais toujours la dernière **version publiée**, jamais un commit en cours.
+- Les conditions `if: startsWith(github.ref, 'refs/tags/v')` réservent la connexion et la publication aux tags. Sur une branche, le job s'arrête après le test. Le second build ne refait rien : il réutilise le cache du premier.
+:::
+
+::: {.callout-warning}
+## Le piège du `v`
+Le tag **Git** s'appelle `v0.0.1`, mais l'**image** s'appelle `0.0.1`, sans le `v`. C'est le nom de l'image qu'il faut écrire dans les manifests : avec `:v0.0.1`, `Kubernetes` cherche une image qui n'existe pas et le pod reste en `ImagePullBackOff`.
 :::
 
 Ensuite, on crée une version. Modifiez un élément visible de l'application (par exemple le titre dans la sidebar `Streamlit`), commitez puis faites un tag :
@@ -541,13 +602,15 @@ git tag -a v0.0.1 -m "Première version de l'application Streamlit"
 git push --tags
 ```
 
-Vérifiez sur `GitHub` que ce tag déclenche bien un pipeline de `CI`, puis sur `DockerHub` que le tag `v0.0.1` apparaît dans les tags disponibles de l'image.
+Vérifiez sur `GitHub` que ce tag déclenche bien le workflow, puis sur `DockerHub` que le tag `0.0.1` apparaît dans les tags disponibles de l'image.
 
-La partie `CI` a fait son travail. Passons à la `CD` : sur le dépôt `GitOps`, mettez à jour la version de l'image dans `deployment/deployment.yaml`, en remplaçant `latest` par `v0.0.1`.
+La partie `CI` a fait son travail. Passons à la `CD` : sur le dépôt `GitOps`, mettez à jour la version de l'image **dans `deployment/deployment.yaml` et dans `deployment/job-reporting.yaml`**, en remplaçant `latest` par `0.0.1` :
 
 ```yaml
-    image: <username_docker>/medas-financial-reporting:v0.0.1
+    image: <username_docker>/medas-financial-reporting:0.0.1
 ```
+
+Les deux fichiers doivent toujours pointer vers la même version : l'application et le pipeline qui l'alimente doivent partager le même code. C'est ici que les annotations du `Job` prennent leur sens : au prochain sync, `ArgoCD` supprime l'ancien `Job` et en recrée un avec la nouvelle image.
 
 ::: {.callout-tip}
 ## Pour aller plus loin : automatiser la mise à jour du tag

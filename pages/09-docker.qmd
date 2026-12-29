@@ -265,11 +265,11 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - name: 🏗️ Build et push de l'image
+      - name: 🏗️ Build de l'image
         uses: docker/build-push-action@v6
         with:
           context: .
-          push: true
+          load: true
           tags: ${{ secrets.DOCKERHUB_USERNAME }}/medas-financial-reporting:latest
 
       - name: 🚀 Démarrer le conteneur
@@ -295,6 +295,9 @@ jobs:
       - name: 🧹 Nettoyage
         if: always()
         run: docker rm -f medas-app
+
+      - name: 📤 Publier l'image
+        run: docker push ${{ secrets.DOCKERHUB_USERNAME }}/medas-financial-reporting:latest
 ```
 
 </details>
@@ -305,7 +308,7 @@ Le bloc `on` définit les déclencheurs : la `CI` se lance sur les branches `fea
 
 Le job `build-and-verify` enchaîne ensuite plusieurs étapes. On commence par **cloner le dépôt**, puis on se **connecte à `DockerHub`** grâce à nos deux secrets `DOCKERHUB_USERNAME` et `DOCKERHUB_TOKEN`.
 
-Vient ensuite le cœur du pipeline : le **build et le push de l'image**. L'action `docker/build-push-action` construit l'image à partir de notre `Dockerfile` et la publie directement sur `DockerHub` sous le tag `latest`.
+Vient ensuite le cœur du pipeline : le **build de l'image**. L'action `docker/build-push-action` construit l'image à partir de notre `Dockerfile`. Avec `load: true`, l'image reste sur la machine de la `CI` : elle n'est pas encore publiée.
 
 Les deux étapes suivantes constituent notre **smoke test**, c'est-à-dire la vérification minimale que nous avions annoncée. On **démarre le conteneur** en exposant le port `8501`, puis on **attend que le site réponde** : on interroge en boucle l'endpoint de santé de Streamlit (`/_stcore/health`), jusqu'à 30 fois avec deux secondes de pause. Dès qu'il renvoie une réponse, c'est gagné. Si après une minute il n'a toujours rien renvoyé, on affiche les logs du conteneur pour diagnostiquer et on fait échouer le job.
 
@@ -313,7 +316,14 @@ Les deux étapes suivantes constituent notre **smoke test**, c'est-à-dire la v�
 ![](../images/hello-there.gif){width=40%}
 :::
 
-Enfin, l'étape de **nettoyage** supprime le conteneur. Le `if: always()` garantit qu'elle s'exécute même si une étape précédente a échoué, pour ne pas laisser de conteneur fantôme derrière nous.
+L'étape de **nettoyage** supprime ensuite le conteneur. Le `if: always()` garantit qu'elle s'exécute même si une étape précédente a échoué, pour ne pas laisser de conteneur fantôme derrière nous.
+
+Enfin, on **publie l'image** sur `DockerHub` sous le tag `latest`. L'ordre compte : on construit, on teste, et on ne publie que si le test a réussi. Si le site ne répond pas, le job s'arrête avant le `docker push` et aucune image cassée n'arrive sur `DockerHub`.
+
+::: {.callout-note}
+## `latest`, une étape provisoire
+Publier sur `latest` à chaque push nous permet de voir la chaîne fonctionner de bout en bout. Mais `latest` change à chaque commit : impossible de savoir exactement quelle version tourne, ni de revenir à la précédente. Au chapitre suivant, une fois le déploiement en place, nous ne publierons plus que des **versions** identifiées par un tag.
+:::
 
 Pour déclencher ce workflow, il suffit de commit et push votre code. Rendez-vous ensuite dans l'onglet **Actions** de votre repo : si vous obtenez le même affichage que moi, félicitations, vous venez de décrocher une nouvelle étoile à votre tableau de chasse.
 
