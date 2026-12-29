@@ -189,10 +189,10 @@ Les droits d'un compte de service se décrivent dans une **policy**, un document
 Le client `mc` n'est plus distribué par MinIO : on passe par le package
 Python `minio`, qui appelle la même API d'administration.
 
-Usage, depuis un service VS Code SSP Cloud récent (identifiants valides) :
+Usage, depuis un service VS Code SSP Cloud (droit d'admin + identifiants valides et récents)
 
     export S3_BUCKET=<username>
-    export SA_SECRET_KEY=$(gpg --gen-random --armor 1 16)
+    export MEDAS_REPORTING_SA_SECRET_KEY=$(gpg --gen-random --armor 1 16)
     uv run --no-project --with minio python s3/create_service_account.py
 """
 
@@ -203,9 +203,9 @@ from minio import Minio, MinioAdmin
 from minio.credentials import StaticProvider
 
 BUCKET = os.environ["S3_BUCKET"]
-SECRET_KEY = os.environ["SA_SECRET_KEY"]
+SECRET_KEY = os.environ["MEDAS_REPORTING_SA_SECRET_KEY"]
 # Le nom d'un compte de service est unique sur toute la plateforme
-ACCESS_KEY = os.environ.get("SA_ACCESS_KEY", f"sa-medas-{BUCKET}")
+ACCESS_KEY = os.environ.get("MEDAS_REPORTING_SA_ACCESS_KEY", f"sa-medas-{BUCKET}")
 PREFIX = "MEDAS-FinancialReporting/"
 POLICY = Path(__file__).parent / "policy.json"
 
@@ -275,7 +275,7 @@ cd medas-financial-reporting-deployment
 
 ```bash
 export S3_BUCKET=<username>
-export SA_SECRET_KEY=$(gpg --gen-random --armor 1 16)
+export MEDAS_REPORTING_SA_SECRET_KEY=$(gpg --gen-random --armor 1 16)
 uv run --no-project --with minio python s3/create_service_account.py
 ```
 
@@ -284,7 +284,7 @@ uv run --no-project --with minio python s3/create_service_account.py
 ```bash
 kubectl create secret generic s3-credentials \
   --from-literal=access-key="sa-medas-$S3_BUCKET" \
-  --from-literal=secret-key="$SA_SECRET_KEY"
+  --from-literal=secret-key="$MEDAS_REPORTING_SA_SECRET_KEY"
 ```
 
 - Vérifiez qu'il existe :
@@ -293,17 +293,17 @@ kubectl create secret generic s3-credentials \
 kubectl get secret s3-credentials
 ```
 
-- Rangez la clé secrète dans **Mes secrets** sur `Onyxia` (voir ci-dessous) : `echo "$SA_SECRET_KEY"` l'affiche une dernière fois
+- Rangez la clé secrète dans **Mes secrets** sur `Onyxia` (voir ci-dessous) : `echo "$MEDAS_REPORTING_SA_SECRET_KEY"` l'affiche une dernière fois
 :::
 
 ::: {.callout-tip}
 ## Garder la clé dans Vault
-`Vault`[^vault] est le coffre-fort de `SSP Cloud`, derrière la page **Mes secrets**. Créez-y un secret `medas-reporting` avec deux variables : `MEDAS_SA_ACCESS_KEY=sa-medas-<username>` et `MEDAS_SA_SECRET_KEY=<votre clé>`. En sélectionnant ce secret dans l'onglet `Vault` au lancement d'un `VS Code`, les deux variables seront disponibles dans le terminal. Le jour où votre namespace est nettoyé, recréer le secret `Kubernetes` tient alors en une commande, sans rien recopier :
+`Vault`[^vault] est le coffre-fort de `SSP Cloud`, derrière la page **Mes secrets**. Créez-y un secret `MEDAS-REPORTING` avec deux variables : `MEDAS_REPORTING_SA_ACCESS_KEY=sa-medas-<username>` et `MEDAS_REPORTING_SA_SECRET_KEY=<votre clé>`. En sélectionnant ce secret dans l'onglet `Vault` au lancement d'un `VS Code`, les deux variables seront disponibles dans le terminal. Le jour où votre namespace est nettoyé, recréer le secret `Kubernetes` tient alors en une commande, sans rien recopier :
 
 ```bash
 kubectl create secret generic s3-credentials \
-  --from-literal=access-key="$MEDAS_SA_ACCESS_KEY" \
-  --from-literal=secret-key="$MEDAS_SA_SECRET_KEY"
+  --from-literal=access-key="$MEDAS_REPORTING_SA_ACCESS_KEY" \
+  --from-literal=secret-key="$MEDAS_REPORTING_SA_SECRET_KEY"
 ```
 :::
 
