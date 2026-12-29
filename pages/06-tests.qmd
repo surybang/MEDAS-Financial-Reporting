@@ -261,13 +261,14 @@ class TestFillIndicators:
         wb.close()
 
     def test_unknown_formula_raises(self, minimal_workbook):
-        """Une formule inconnue dans INDICATORS lève une ValueError."""
-        from medas_financial_reporting import config
-        original = config.INDICATORS.copy()
-        config.INDICATORS.append({"row": 99, "formule": "UNKNOWN", "args": []})
+        """Une formule inconnue lève une ValueError."""
+        bad_indicators = [{"row": 99, "formule": "UNKNOWN", "args": []}]
         with pytest.raises(ValueError, match="Formule inconnue"):
-            fill_indicators(input_path=minimal_workbook, output_path=minimal_workbook)
-        config.INDICATORS = original
+            fill_indicators(
+                input_path=minimal_workbook,
+                output_path=minimal_workbook,
+                indicators=bad_indicators,
+            )
 
 class TestWriteDataToExcel:
 
@@ -288,6 +289,8 @@ class TestWriteDataToExcel:
         wb.close()
 ```
 </details>
+
+Remarquez `test_unknown_formula_raises` : plutôt que d'ajouter un indicateur invalide à la liste `INDICATORS` de `config.py`, on passe une liste dédiée au paramètre `indicators`. Modifier une variable globale dans un test est une source classique de bugs : si le test échoue avant de la restaurer, ou si la fonction a gardé une référence vers l'ancienne liste, les tests suivants héritent de l'indicateur invalide et échouent à leur tour, selon leur ordre d'exécution.
 
 Le twist par rapport au module précédent : on regroupe ici les tests dans des **classes**. La classe `TestFillIndicators` rassemble tous les tests de `fill_indicators`, et `TestWriteDataToExcel` ceux de `write_data_to_excel`. Ce n'est pas obligatoire mais c'est une convention `pytest` pratique : elle facilite la lecture et permet de vérifier d'un coup d'œil qu'aucun comportement n'a été oublié pour une fonction donnée.
 
