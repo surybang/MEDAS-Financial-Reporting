@@ -83,7 +83,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-b127ecfdd2ede867cb6bd2aec0a19fb7.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-f9997bb17d8534064b7536ba0d539e88.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -556,10 +556,10 @@ Voir le create_service_account.py
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="co">Le client `mc` n'est plus distribué par MinIO : on passe par le package</span></span>
 <span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="co">Python `minio`, qui appelle la même API d'administration.</span></span>
 <span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="co">Usage, depuis un service VS Code SSP Cloud récent (identifiants valides) :</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="co">Usage, depuis un service VS Code SSP Cloud (droit d'admin + identifiants valides et récents)</span></span>
 <span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="co">    export S3_BUCKET=&lt;username&gt;</span></span>
-<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a><span class="co">    export SA_SECRET_KEY=$(gpg --gen-random --armor 1 16)</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a><span class="co">    export MEDAS_REPORTING_SA_SECRET_KEY=$(gpg --gen-random --armor 1 16)</span></span>
 <span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a><span class="co">    uv run --no-project --with minio python s3/create_service_account.py</span></span>
 <span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a><span class="co">"""</span></span>
 <span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a></span>
@@ -570,9 +570,9 @@ Voir le create_service_account.py
 <span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> minio.credentials <span class="im">import</span> StaticProvider</span>
 <span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a>BUCKET <span class="op">=</span> os.environ[<span class="st">"S3_BUCKET"</span>]</span>
-<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a>SECRET_KEY <span class="op">=</span> os.environ[<span class="st">"SA_SECRET_KEY"</span>]</span>
+<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a>SECRET_KEY <span class="op">=</span> os.environ[<span class="st">"MEDAS_REPORTING_SA_SECRET_KEY"</span>]</span>
 <span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a><span class="co"># Le nom d'un compte de service est unique sur toute la plateforme</span></span>
-<span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a>ACCESS_KEY <span class="op">=</span> os.environ.get(<span class="st">"SA_ACCESS_KEY"</span>, <span class="ss">f"sa-medas-</span><span class="sc">{</span>BUCKET<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a>ACCESS_KEY <span class="op">=</span> os.environ.get(<span class="st">"MEDAS_REPORTING_SA_ACCESS_KEY"</span>, <span class="ss">f"sa-medas-</span><span class="sc">{</span>BUCKET<span class="sc">}</span><span class="ss">"</span>)</span>
 <span id="cb3-23"><a href="#cb3-23" aria-hidden="true" tabindex="-1"></a>PREFIX <span class="op">=</span> <span class="st">"MEDAS-FinancialReporting/"</span></span>
 <span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a>POLICY <span class="op">=</span> Path(<span class="va">__file__</span>).parent <span class="op">/</span> <span class="st">"policy.json"</span></span>
 <span id="cb3-25"><a href="#cb3-25" aria-hidden="true" tabindex="-1"></a></span>
@@ -659,20 +659,20 @@ Voir le create_service_account.py
 <li>Créez le compte de service. La clé secrète est générée aléatoirement et ne sera <strong>jamais</strong> réaffichée par <code>MinIO</code> :</li>
 </ul>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="bu">export</span> <span class="va">S3_BUCKET</span><span class="op">=&lt;</span>username<span class="op">&gt;</span></span>
-<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="bu">export</span> <span class="va">SA_SECRET_KEY</span><span class="op">=</span><span class="va">$(</span><span class="ex">gpg</span> <span class="at">--gen-random</span> <span class="at">--armor</span> 1 16<span class="va">)</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="bu">export</span> <span class="va">MEDAS_REPORTING_SA_SECRET_KEY</span><span class="op">=</span><span class="va">$(</span><span class="ex">gpg</span> <span class="at">--gen-random</span> <span class="at">--armor</span> 1 16<span class="va">)</span></span>
 <span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="ex">uv</span> run <span class="at">--no-project</span> <span class="at">--with</span> minio python s3/create_service_account.py</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <ul>
 <li>Dans le <strong>même terminal</strong>, créez le secret à partir de ces clés :</li>
 </ul>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="ex">kubectl</span> create secret generic s3-credentials <span class="dt">\</span></span>
 <span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">--from-literal</span><span class="op">=</span>access-key=<span class="st">"sa-medas-</span><span class="va">$S3_BUCKET</span><span class="st">"</span> <span class="dt">\</span></span>
-<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">--from-literal</span><span class="op">=</span>secret-key=<span class="st">"</span><span class="va">$SA_SECRET_KEY</span><span class="st">"</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">--from-literal</span><span class="op">=</span>secret-key=<span class="st">"</span><span class="va">$MEDAS_REPORTING_SA_SECRET_KEY</span><span class="st">"</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <ul>
 <li>Vérifiez qu’il existe :</li>
 </ul>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="ex">kubectl</span> get secret s3-credentials</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <ul>
-<li>Rangez la clé secrète dans <strong>Mes secrets</strong> sur <code>Onyxia</code> (voir ci-dessous) : <code>echo "$SA_SECRET_KEY"</code> l’affiche une dernière fois</li>
+<li>Rangez la clé secrète dans <strong>Mes secrets</strong> sur <code>Onyxia</code> (voir ci-dessous) : <code>echo "$MEDAS_REPORTING_SA_SECRET_KEY"</code> l’affiche une dernière fois</li>
 </ul>
 </div>
 </div>
@@ -686,10 +686,10 @@ Voir le create_service_account.py
 </div>
 </div>
 <div class="callout-body-container callout-body">
-<p><code>Vault</code><a href="#fn3" class="footnote-ref" id="fnref3" role="doc-noteref"><sup>3</sup></a> est le coffre-fort de <code>SSP Cloud</code>, derrière la page <strong>Mes secrets</strong>. Créez-y un secret <code>medas-reporting</code> avec deux variables : <code>MEDAS_SA_ACCESS_KEY=sa-medas-&lt;username&gt;</code> et <code>MEDAS_SA_SECRET_KEY=&lt;votre clé&gt;</code>. En sélectionnant ce secret dans l’onglet <code>Vault</code> au lancement d’un <code>VS Code</code>, les deux variables seront disponibles dans le terminal. Le jour où votre namespace est nettoyé, recréer le secret <code>Kubernetes</code> tient alors en une commande, sans rien recopier :</p>
+<p><code>Vault</code><a href="#fn3" class="footnote-ref" id="fnref3" role="doc-noteref"><sup>3</sup></a> est le coffre-fort de <code>SSP Cloud</code>, derrière la page <strong>Mes secrets</strong>. Créez-y un secret <code>MEDAS-REPORTING</code> avec deux variables : <code>MEDAS_REPORTING_SA_ACCESS_KEY=sa-medas-&lt;username&gt;</code> et <code>MEDAS_REPORTING_SA_SECRET_KEY=&lt;votre clé&gt;</code>. En sélectionnant ce secret dans l’onglet <code>Vault</code> au lancement d’un <code>VS Code</code>, les deux variables seront disponibles dans le terminal. Le jour où votre namespace est nettoyé, recréer le secret <code>Kubernetes</code> tient alors en une commande, sans rien recopier :</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="ex">kubectl</span> create secret generic s3-credentials <span class="dt">\</span></span>
-<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">--from-literal</span><span class="op">=</span>access-key=<span class="st">"</span><span class="va">$MEDAS_SA_ACCESS_KEY</span><span class="st">"</span> <span class="dt">\</span></span>
-<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">--from-literal</span><span class="op">=</span>secret-key=<span class="st">"</span><span class="va">$MEDAS_SA_SECRET_KEY</span><span class="st">"</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">--from-literal</span><span class="op">=</span>access-key=<span class="st">"</span><span class="va">$MEDAS_REPORTING_SA_ACCESS_KEY</span><span class="st">"</span> <span class="dt">\</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">--from-literal</span><span class="op">=</span>secret-key=<span class="st">"</span><span class="va">$MEDAS_REPORTING_SA_SECRET_KEY</span><span class="st">"</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </div>
 <div class="callout callout-style-default callout-tip callout-titled">
