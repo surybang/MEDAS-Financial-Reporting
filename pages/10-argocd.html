@@ -83,7 +83,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-f9997bb17d8534064b7536ba0d539e88.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-b127ecfdd2ede867cb6bd2aec0a19fb7.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -650,6 +650,7 @@ Voir le create_service_account.py
 <div class="callout-body-container callout-body">
 <ul>
 <li>Depuis le catalogue <code>Onyxia</code>, lancez un service <strong>VS Code</strong> avec le <strong>rôle admin</strong> sur votre namespace</li>
+<li>Si ce n’est pas déjà fait, commitez et poussez <code>s3/policy.json</code> et le script sur <code>GitHub</code></li>
 <li>Clonez votre dépôt <code>GitOps</code> dans ce service et placez-vous à sa racine :</li>
 </ul>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> clone <span class="op">&lt;</span>votre_repo_gitops<span class="op">&gt;</span></span>
@@ -1102,29 +1103,29 @@ Voir la solution
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb15"><pre class="sourceCode dockerfile code-with-copy"><code class="sourceCode dockerfile"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Version de l'image, transmise par la CI (vide en build local)</span></span>
 <span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a><span class="kw">ARG</span> APP_VERSION=</span>
 <span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a><span class="kw">ENV</span> APP_VERSION=${APP_VERSION}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p>Ensuite, dans <code>app.py</code>, on remplace le bloc <code>try</code> / <code>except</code> du chapitre 8 par une fonction qui lit d’abord cette variable, et garde la version du package en secours pour le développement local :</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb16"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> os</span>
-<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> importlib.metadata <span class="im">import</span> PackageNotFoundError, version</span>
-<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> get_app_version() <span class="op">-&gt;</span> <span class="bu">str</span>:</span>
-<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Version de l'image injectée par la CI, sinon celle du package."""</span></span>
-<span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> image_version <span class="op">:=</span> os.environ.get(<span class="st">"APP_VERSION"</span>):</span>
-<span id="cb16-8"><a href="#cb16-8" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> image_version</span>
-<span id="cb16-9"><a href="#cb16-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">try</span>:</span>
-<span id="cb16-10"><a href="#cb16-10" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> version(<span class="st">"medas_financial_reporting"</span>)</span>
-<span id="cb16-11"><a href="#cb16-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">except</span> PackageNotFoundError:</span>
-<span id="cb16-12"><a href="#cb16-12" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="st">"dev"</span></span>
-<span id="cb16-13"><a href="#cb16-13" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb16-14"><a href="#cb16-14" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb16-15"><a href="#cb16-15" aria-hidden="true" tabindex="-1"></a>APP_VERSION <span class="op">=</span> get_app_version()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Ensuite, dans <code>app.py</code>, on remplace le bloc <code>try</code> / <code>except</code> du chapitre 8 par une fonction qui lit d’abord cette variable, et garde la version du package en secours pour le développement local. Ajoutez <code>import os</code> avec les autres imports, en haut du fichier, puis remplacez le bloc par :</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb16"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> get_app_version() <span class="op">-&gt;</span> <span class="bu">str</span>:</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Version de l'image injectée par la CI, sinon celle du package."""</span></span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> image_version <span class="op">:=</span> os.environ.get(<span class="st">"APP_VERSION"</span>):</span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> image_version</span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">try</span>:</span>
+<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> version(<span class="st">"medas_financial_reporting"</span>)</span>
+<span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">except</span> PackageNotFoundError:</span>
+<span id="cb16-8"><a href="#cb16-8" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="st">"dev"</span></span>
+<span id="cb16-9"><a href="#cb16-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-10"><a href="#cb16-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-11"><a href="#cb16-11" aria-hidden="true" tabindex="-1"></a>APP_VERSION <span class="op">=</span> get_app_version()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>Une image publiée par le tag <code>v0.0.1</code> affichera <code>0.0.1</code>. En local, <code>uv run app</code> affiche toujours la version du <code>pyproject.toml</code>.</p>
 </section>
 <section id="livrer-la-version" class="level3">
 <h3 class="anchored" data-anchor-id="livrer-la-version">Livrer la version</h3>
-<p>Ensuite, on crée une version. Modifiez un élément visible de l’application (par exemple le titre dans la sidebar <code>Streamlit</code>), commitez puis faites un tag :</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb17"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> tag <span class="at">-a</span> v0.0.1 <span class="at">-m</span> <span class="st">"Première version de l'application Streamlit"</span></span>
-<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> push <span class="at">--tags</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Ensuite, on crée une version. Modifiez un élément visible de l’application (par exemple le titre dans la sidebar <code>Streamlit</code>) et faites-le arriver sur <code>main</code> par le chemin habituel : <code>feat-*</code>, puis <code>development</code>, puis <code>main</code>, avec une PR à chaque étape. Une version se tague toujours sur <code>main</code>, puisque c’est le code relu et intégré qu’on livre.</p>
+<p>Alignez aussi la version du <code>pyproject.toml</code> sur celle du tag, dans la même PR : <code>uv version 0.0.1</code>. Ce n’est plus elle que l’image affiche, mais elle reste la version de votre package en local, et un <code>pyproject.toml</code> qui dit autre chose que le tag sème le doute.</p>
+<p>Une fois la PR fusionnée, depuis <code>main</code> à jour :</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb17"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> switch main</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> pull</span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> tag <span class="at">-a</span> v0.0.1 <span class="at">-m</span> <span class="st">"Première version de l'application Streamlit"</span></span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> push <span class="at">--tags</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>Vérifiez sur <code>GitHub</code> que ce tag déclenche bien le workflow, puis sur <code>DockerHub</code> que le tag <code>0.0.1</code> apparaît dans les tags disponibles de l’image.</p>
 <p>La partie <code>CI</code> a fait son travail. Passons à la <code>CD</code> : sur le dépôt <code>GitOps</code>, mettez à jour la version de l’image <strong>dans <code>deployment/deployment.yaml</code> et dans <code>deployment/job-reporting.yaml</code></strong>, en remplaçant <code>latest</code> par <code>0.0.1</code> :</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb18"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">image</span><span class="kw">:</span><span class="at"> &lt;username_docker&gt;/medas-financial-reporting:0.0.1</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>

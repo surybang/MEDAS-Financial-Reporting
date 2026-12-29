@@ -83,7 +83,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-f9997bb17d8534064b7536ba0d539e88.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-b127ecfdd2ede867cb6bd2aec0a19fb7.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -380,7 +380,7 @@ Figure&nbsp;1: Le cycle de test classique : coder, tester, corriger, intégrer.
 <summary>
 Solution
 </summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">mkdir</span> tests</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">mkdir</span> <span class="at">-p</span> tests  <span class="co"># -p : ne fait rien si le dossier existe déjà</span></span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="fu">touch</span> tests/__init__.py</span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="fu">touch</span> tests/test_data.py </span>
 <span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="fu">touch</span> tests/test_reporting.py</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
@@ -632,7 +632,8 @@ Voir le code
 </div>
 </div>
 <p>Pour en revenir à notre rapport, voir <code>main.py</code> à 0% peut sembler gênant. Mais si on repense à notre architecture, c’est normal : <code>main.py</code> est un module d’orchestration. Il ne fait qu’appeler des fonctions déjà testées individuellement. On ne va ni les retester, ni vérifier qu’on les a appelées dans le bon ordre.</p>
-<p>La solution est simple : on l’exclut du rapport. Dans <code>pyproject.toml</code> :</p>
+<p>C’est aussi le cas de <code>storage.py</code> : chacune de ses fonctions ne fait qu’appeler <code>MinIO</code>. Le tester unitairement reviendrait à tester <code>s3fs</code> ; il est couvert par les tests d’intégration et end-to-end, qui parlent au vrai stockage.</p>
+<p>La solution est simple : on exclut ces deux modules du rapport. Dans <code>pyproject.toml</code> :</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10"><pre class="sourceCode toml code-with-copy"><code class="sourceCode toml"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="kw">[tool.coverage.run]</span></span>
 <span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="dt">omit</span> <span class="op">=</span> <span class="op">[</span></span>
 <span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>    <span class="st">"src/medas_financial_reporting/financial_reporting/main.py"</span><span class="op">,</span></span>
@@ -715,7 +716,7 @@ Voir le code
 </div>
 <div class="callout-body-container callout-body">
 <p>Les tests E2E (<em>end-to-end</em>) vont encore plus loin que les tests d’intégration : ils valident la chaîne complète, du déclenchement du pipeline jusqu’au résultat final. Là où un test d’intégration vérifie qu’un composant communique avec un autre, un test E2E lance tout <code>main()</code> et contrôle que le reporting est bien généré localement, uploadé sur <code>MinIO</code> et correctement rempli.</p>
-<p>On utilise ici une fixture de portée <em>session</em> avec <code>autouse=True</code> pour ne lancer le pipeline qu’une seule fois, puis chaque test inspecte le résultat.</p>
+<p>Ces tests vont dans un fichier à part, <code>tests/test_e2e.py</code>. On utilise une fixture de portée <em>session</em> avec <code>autouse=True</code> pour ne lancer le pipeline qu’une seule fois, puis chaque test inspecte le résultat.</p>
 <details>
 <summary>
 Solution
@@ -762,7 +763,7 @@ Solution
 <span id="cb14-40"><a href="#cb14-40" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> ws[<span class="st">"E10"</span>].value <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span></span>
 <span id="cb14-41"><a href="#cb14-41" aria-hidden="true" tabindex="-1"></a>    wb.close()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
-<p>Sans oublier d’ajouter le marqueur <code>e2e</code> dans <code>pyproject.toml</code> :</p>
+<p>Sans oublier d’ajouter le marqueur <code>e2e</code> à la section <code>[tool.pytest.ini_options]</code> existante de votre <code>pyproject.toml</code> (une section ne se déclare qu’une fois) :</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb15"><pre class="sourceCode toml code-with-copy"><code class="sourceCode toml"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="kw">[tool.pytest.ini_options]</span></span>
 <span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a><span class="dt">markers</span> <span class="op">=</span> <span class="op">[</span></span>
 <span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>    <span class="st">"unit: tests unitaires"</span><span class="op">,</span></span>

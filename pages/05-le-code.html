@@ -83,7 +83,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-f9997bb17d8534064b7536ba0d539e88.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-b127ecfdd2ede867cb6bd2aec0a19fb7.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -409,7 +409,7 @@ Voir la solution
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> switch <span class="at">-c</span> development</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="fu">mkdir</span> <span class="at">-p</span> src/medas_financial_reporting/<span class="dt">{financial_reporting</span><span class="op">,</span><span class="dt">streamlit_app}</span> tests notebooks</span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="fu">touch</span> src/medas_financial_reporting/__init__.py</span>
-<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="fu">touch</span> src/medas_financial_reporting/config.py</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="fu">touch</span> src/medas_financial_reporting/<span class="dt">{config.py</span><span class="op">,</span><span class="dt">storage.py}</span></span>
 <span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="fu">touch</span> src/medas_financial_reporting/financial_reporting/<span class="dt">{__init__.py</span><span class="op">,</span><span class="dt">main.py</span><span class="op">,</span><span class="dt">data.py</span><span class="op">,</span><span class="dt">reporting.py}</span></span>
 <span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="fu">touch</span> src/medas_financial_reporting/streamlit_app/<span class="dt">{__init__.py</span><span class="op">,</span><span class="dt">app.py}</span></span>
 <span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> mv notebook.ipynb notebooks/notebook.ipynb</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
@@ -770,6 +770,7 @@ Afficher le code
 <ul>
 <li>À la racine du projet, créez un fichier <code>.env</code> contenant <code>S3_BUCKET=&lt;votre_username_onyxia&gt;</code></li>
 <li>Ajoutez <code>.env</code> à votre <code>.gitignore</code> : ce fichier est propre à votre environnement et ne doit jamais être commité</li>
+<li>Ajoutez-y aussi <code>tmp/</code> : c’est là que le pipeline écrit le template et le reporting avant de les envoyer sur <code>MinIO</code>. Ces fichiers sont des produits du pipeline, pas du code : ils n’ont rien à faire dans <code>Git</code></li>
 <li>Vérifiez que vos paramètres sont bien lus :</li>
 </ul>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="ex">uv</span> run python <span class="at">-c</span> <span class="st">"from medas_financial_reporting.config import get_settings; print(get_settings())"</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
@@ -1357,6 +1358,7 @@ Afficher le code
 <p>Écrire <code>uv run src/medas_financial_reporting/financial_reporting/main.py</code> à chaque fois c’est fastidieux, surtout pour celles et ceux qui n’utilisent toujours pas l’auto-complétion avec la touche Tab ! <code>uv</code> propose un système de <strong>points d’entrée</strong> directement dans <code>pyproject.toml</code>, cela permet d’écrire des raccourcis pour lancer des commandes (l’équivalent d’un Makefile pour ceux qui connaissent). Dans votre fichier <code>pyproject.toml</code>, ajoutez la ligne ci-dessous :</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb21"><pre class="sourceCode toml code-with-copy"><code class="sourceCode toml"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="kw">[project.scripts]</span></span>
 <span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a><span class="dt">reporting</span> <span class="op">=</span> <span class="st">"medas_financial_reporting.financial_reporting.main:main"</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Si vous avez initialisé le projet avec <code>uv init --package</code>, votre <code>pyproject.toml</code> contient déjà une section <code>[project.scripts]</code> avec une commande <code>medas-financial-reporting</code>. Remplacez cette ligne par la nôtre plutôt que d’ajouter une seconde section : un fichier <code>TOML</code> ne peut pas déclarer deux fois la même section, et <code>uv</code> refuserait de le lire.</p>
 <p>Puis testez dans votre Terminal avec <code>uv run reporting</code> 😊.</p>
 <div class="callout callout-style-default callout-tip callout-titled">
 <div class="callout-header d-flex align-content-center">

@@ -47,7 +47,7 @@ ul.task-list li input[type="checkbox"] {
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-f9997bb17d8534064b7536ba0d539e88.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-b127ecfdd2ede867cb6bd2aec0a19fb7.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -328,7 +328,7 @@ ul.task-list li input[type="checkbox"] {
 <li><strong>Enrichir le data product.</strong> Ajoutez un filtre par période, une génération de reporting à la demande sur le périmètre filtré, une comparaison entre plusieurs périodes.</li>
 <li><strong>Automatiser la mise à jour du tag.</strong> Faites en sorte que la CI mette elle-même à jour le tag d’image dans le dépôt GitOps ou explorez <code>Argo CD Image Updater</code>.</li>
 <li><strong>Planifier le pipeline.</strong> Remplacez le <code>Job</code> ponctuel par un <code>CronJob</code> pour régénérer le reporting automatiquement.</li>
-<li><strong>Mettez en place une chaîne ETL.</strong> Les données sont statiques depuis le <code>MinIO</code>, vous pourriez simuler une chaine ETL <code>Postgresql</code> -&gt; <code>MinIO</code>.</li>
+<li><strong>Brancher le reporting sur une vraie source.</strong> Nos données sont figées : le reporting de ce mois sera identique à celui du mois dernier. Dans la réalité, un data product consomme une source qu’il ne contrôle pas. Simulez-la : un script planifié génère chaque jour de nouveaux clients et fait évoluer les scores existants dans une base <code>PostgreSQL</code>. De votre côté, extrayez à chaque période le jeu de données du reporting, déposez-le dans <code>data/raw/</code> et laissez le schéma <code>pandera</code> jouer son rôle de contrat avec la source.</li>
 </ol>
 <div class="callout callout-style-default callout-tip callout-titled">
 <div class="callout-header d-flex align-content-center">
