@@ -204,7 +204,7 @@ DATA_URL = "https://minio.lab.sspcloud.fr/fabienhos/MEDAS-FinancialReporting/dat
 TEMPLATE_URL = "https://minio.lab.sspcloud.fr/fabienhos/MEDAS-FinancialReporting/template/template_reporting.xlsx"  # noqa: E501
 
 
-# Identifiants MinIO : lus dans l'environnement
+# Identifiants MinIO : lus dans l'environnement, validés au premier appel
 class Settings(BaseSettings):
     """Variables d'environnement nécessaires pour accéder au stockage S3.
 
@@ -988,10 +988,10 @@ Bonne nouvelle, sachez que l’on peut gagner un niveau en déclarant une API pu
 Dans `src/medas_financial_reporting/financial_reporting/__init__.py` :
 
 ```python
-from medas_financial_reporting.financial_reporting.data import get_data, clean_data
+from medas_financial_reporting.financial_reporting.data import clean_data, get_data
 from medas_financial_reporting.financial_reporting.reporting import (
-    write_data_to_excel,
     fill_indicators,
+    write_data_to_excel,
 )
 
 __all__ = ["get_data", "clean_data", "write_data_to_excel", "fill_indicators"]
