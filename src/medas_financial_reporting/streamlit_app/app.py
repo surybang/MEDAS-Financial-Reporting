@@ -1,5 +1,6 @@
 """Streamlit app for financial reporting."""
 
+import os
 from importlib.metadata import PackageNotFoundError, version
 
 import matplotlib.pyplot as plt
@@ -25,10 +26,17 @@ def run():
     stcli.main()
 
 
-try:
-    APP_VERSION = version("medas_financial_reporting")
-except PackageNotFoundError:
-    APP_VERSION = "dev"
+def get_app_version() -> str:
+    """Version de l'image injectée par la CI, sinon celle du package."""
+    if image_version := os.environ.get("APP_VERSION"):
+        return image_version
+    try:
+        return version("medas_financial_reporting")
+    except PackageNotFoundError:
+        return "dev"
+
+
+APP_VERSION = get_app_version()
 
 # Palette partagée
 PALETTE = {
