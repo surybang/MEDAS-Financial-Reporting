@@ -3,7 +3,7 @@
 import pytest
 from openpyxl import load_workbook
 
-from medas_financial_reporting.config import LOCAL_OUTPUT, S3_BUCKET, S3_OUTPUT_KEY
+from medas_financial_reporting.config import LOCAL_OUTPUT, S3_OUTPUT_KEY, get_settings
 from medas_financial_reporting.financial_reporting.main import main
 from medas_financial_reporting.storage import get_fs
 
@@ -24,7 +24,7 @@ def test_reporting_local_exists():
 def test_reporting_uploaded_to_minio():
     """Vérifie que le reporting est bien présent sur MinIO."""
     fs = get_fs()
-    assert fs.exists(f"{S3_BUCKET}/{S3_OUTPUT_KEY}")
+    assert fs.exists(f"{get_settings().s3_bucket}/{S3_OUTPUT_KEY}")
 
 
 @pytest.mark.e2e

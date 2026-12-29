@@ -2,6 +2,7 @@
 *.egg-info
 __pycache__/
 tmp/
+.env
 .ruff_cache/
 .pytest_cache/
 
