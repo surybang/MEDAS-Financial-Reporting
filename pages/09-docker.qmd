@@ -189,6 +189,9 @@ __pycache__/
 .ruff_cache/
 .coverage
 
+# Configuration locale
+.env
+
 # Notebooks
 notebooks/
 
