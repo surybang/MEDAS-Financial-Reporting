@@ -73,13 +73,19 @@ Voici maintenant l'application dans son ensemble. Elle charge les données netto
 ```python
 """Streamlit app for financial reporting."""
 
+from importlib.metadata import PackageNotFoundError, version
+
 import matplotlib.pyplot as plt
 import pandas as pd
 import streamlit as st
 from loguru import logger
 
 from medas_financial_reporting.config import get_settings
-from medas_financial_reporting.storage import get_fs, read_processed_data, read_reporting
+from medas_financial_reporting.storage import (
+    get_fs,
+    read_processed_data,
+    read_reporting,
+)
 
 
 def run():
@@ -91,6 +97,11 @@ def run():
     sys.argv = ["streamlit", "run", __file__]
     stcli.main()
 
+
+try:
+    APP_VERSION = version("medas_financial_reporting")
+except PackageNotFoundError:
+    APP_VERSION = "dev"
 
 # Palette partagée
 PALETTE = {
@@ -140,6 +151,7 @@ def main():
 
     # Sidebar
     st.sidebar.title("📊 Reporting Financier")
+    st.sidebar.caption(f"version {APP_VERSION}")
     st.sidebar.markdown("---")
 
     try:
@@ -220,7 +232,9 @@ if __name__ == "__main__":
 
 Quelques points à relever sur cette implémentation. La lecture des données et du reporting ne se fait pas directement dans l'app : on appelle `read_processed_data` et `read_reporting` du module `storage`, les mêmes interactions `MinIO` que celles utilisées pour la génération. L'app se contente de les envelopper dans `load_data` et `load_reporting`, qui n'ajoutent qu'une seule chose : le cache.
 
-C'est tout l'intérêt d'avoir isolé les interactions MinIO dans un module partagé. La logique de stockage reste centralisée et testable dans `storage.py`, sans aucune dépendance à Streamlit, tandis que le décorateur `@st.cache_data(ttl=3600)` reste là où il a du sens, dans la couche interface. Il met en cache le résultat des chargements pendant une heure : sans lui, chaque interaction de l'utilisateur (un filtre, un clic) rechargerait les données depuis `MinIO`, ce qui serait lent et inutile. Enfin `PALETTE` centralise les couleurs pour garder une cohérence visuelle entre tous les graphiques.
+C'est tout l'intérêt d'avoir isolé les interactions MinIO dans un module partagé. La logique de stockage reste centralisée et testable dans `storage.py`, sans aucune dépendance à Streamlit, tandis que le décorateur `@st.cache_data(ttl=3600)` reste là où il a du sens, dans la couche interface. Il met en cache le résultat des chargements pendant une heure : sans lui, chaque interaction de l'utilisateur (un filtre, un clic) rechargerait les données depuis `MinIO`, ce qui serait lent et inutile. `PALETTE` centralise les couleurs pour garder une cohérence visuelle entre tous les graphiques.
+
+Enfin, la barre latérale affiche la version de l'application. `importlib.metadata.version` lit le champ `version` de votre `pyproject.toml`, tel qu'il a été installé avec le package. Quand plusieurs versions coexistent (votre poste, la recette, la production), savoir d'un coup d'œil laquelle on regarde évite bien des confusions. Nous verrons au chapitre 10 comment afficher plutôt la version de l'image déployée.
 
 ::: {.callout-tip}
 ## Rappel SRP

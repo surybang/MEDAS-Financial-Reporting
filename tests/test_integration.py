@@ -25,7 +25,7 @@ def test_get_data_expected_columns():
 
 @pytest.mark.integration
 def test_get_data_schema_valid():
-    """Vérifie que le schéma Pandera est respecté."""
+    """Vérifie que les valeurs respectent le domaine métier attendu."""
     df = get_data()
     assert df["type_client"].isin(["PP", "PM"]).all()
     assert df["drc_complet"].dtype == bool

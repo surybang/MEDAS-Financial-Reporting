@@ -77,11 +77,17 @@ name: CI
 on:
   push:
     branches:
-      - "**"
+      - main
+      - development
+      - feat-*
   pull_request:
     branches:
       - main
       - development
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   ci:
@@ -93,6 +99,8 @@ jobs:
 
       - name: 🛠 Installer uv
         uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
 
       - name: 🐍 Installer Python
         uses: actions/setup-python@v5
@@ -114,6 +122,10 @@ jobs:
 </details>
 
 Concernant la structure du fichier : la partie supérieure `on` spécifie le **quand** et le **où**, c'est-à-dire sur quel événement et sur quelles branches la `CI` se déclenche. La partie `jobs` spécifie le **quoi**, les étapes à exécuter dans l'ordre.
+
+Les branches surveillées reprennent notre workflow `Git` : `main`, `development` et les branches de fonctionnalité `feat-*`. Inutile de lancer la `CI` sur des branches de brouillon qui ne seront jamais fusionnées.
+
+Le bloc `concurrency` évite les exécutions inutiles : si vous poussez deux commits coup sur coup sur la même branche, la première exécution, devenue obsolète, est annulée au profit de la seconde. Enfin, `enable-cache: true` demande à `setup-uv` de garder en cache les paquets téléchargés d'une exécution à l'autre : l'installation des dépendances passe de plusieurs dizaines de secondes à quelques secondes.
 
 On indique à `GitHub` d'utiliser `ubuntu-latest` : on lui demande ainsi d'instancier un **runner**, une petite machine virtuelle éphémère qui exécute les étapes de la `CI`. Vous n'avez rien à gérer, `GitHub` s'en occupe.
 
@@ -154,13 +166,15 @@ Créez ensuite un fichier `.pre-commit-config.yaml` à la racine du projet :
 ```yaml
 repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.11.0
+    rev: v0.15.16
     hooks:
       - id: ruff
         args: [--fix]
       - id: ruff-format
 ```
 </details>
+
+Choisissez pour `rev` la même version de `ruff` que celle de votre `pyproject.toml` (ici `0.15.16`). Deux versions différentes de `ruff` peuvent formater le code différemment : le hook reformaterait vos fichiers d'une façon que la `CI` refuserait ensuite.
 
 Testez en lançant manuellement les `hooks` sur tout le projet :
 
